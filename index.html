@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guild War Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Guild War Tracker</h1>
+    <p class="muted" id="status" role="status">Loading…</p>
+  </div>
+  <div class="actions">
+    <select id="guild" aria-label="Guild"></select>
+    <button id="sound" aria-pressed="false">Sounds off</button>
+    <a class="button" href="data/state.json" download="guild-tracking-backup.json">Export data</a>
+  </div>
+</header>
+
+<section class="cards" id="metrics"></section>
+<p class="muted" id="vocations"></p>
+
+<nav id="tabs" role="tablist">
+  <button role="tab" data-tab="players">Players</button>
+  <button role="tab" data-tab="deaths">Deaths</button>
+  <button role="tab" data-tab="activity">Activity</button>
+  <button role="tab" data-tab="watch">Watchlist</button>
+</nav>
+
+<main>
+  <section id="players">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search character" aria-label="Search character">
+      <select id="filter" aria-label="Status"><option value="">All players</option><option value="on">Online</option><option value="off">Offline</option></select>
+      <select id="vocfilter" aria-label="Vocation"><option value="">All vocations</option></select>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="muted small">Exact XP exists only for characters in the world's top 1000. Gains and losses are net changes between hourly checks. 30-day XP appears after 30 days of tracking.</p>
+  </section>
+
+  <section id="deaths" hidden>
+    <div class="filters">
+      <select id="deathfilter" aria-label="Death type"><option value="">All deaths</option><option value="pvp">Player kills</option><option value="pve">Other deaths</option></select>
+    </div>
+    <ul class="list" id="deathlist"></ul>
+  </section>
+
+  <section id="activity" hidden>
+    <h2>Guilds</h2><ul class="list" id="compare"></ul>
+    <h2>Average online by hour (your local time)</h2><div id="heat"></div>
+    <h2>Daily peak online, last 30 days (UTC dates)</h2><div id="peaks"></div>
+    <h2>Recent events</h2><ul class="list" id="events"></ul>
+  </section>
+
+  <section id="watch" hidden>
+    <form id="watchform" class="filters">
+      <input id="watchname" placeholder="Character name" aria-label="Character name" required>
+      <input id="watchnote" placeholder="Notes" aria-label="Notes">
+      <button>Save</button>
+    </form>
+    <p class="muted small">Notes are saved only in this browser.</p>
+    <ul class="list" id="watchlist"></ul>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
