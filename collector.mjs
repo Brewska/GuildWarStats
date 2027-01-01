@@ -34,7 +34,6 @@ async function load(file, fallback) {
 
 const config = await load('config.json');
 config.enemies ??= [];
-config.alertNames ??= [];
 const state = await load('data/state.json', {
   started: Date.now(), updated: null, xpChecked: 0,
   guilds: {}, players: {}, deaths: {}, events: [], hours: {}, days: {},
@@ -201,25 +200,3 @@ await mkdir('data', { recursive: true });
 await writeFile('data/state.tmp', JSON.stringify(state));
 await rename('data/state.tmp', 'data/state.json');
 console.log(`Saved ${current.size} members, ${online.size} players online on ${config.world}, ${Object.keys(state.deaths).length} deaths on record`);
-
-// 5. Discord alerts, only when the DISCORD_WEBHOOK secret is set.
-const webhook = process.env.DISCORD_WEBHOOK;
-if (webhook && moved.login.length) {
-  const key = new Set(config.alertNames.map(lower));
-  const describe = x => `${x.name} (${x.level} ${x.vocation})`;
-  const lines = moved.login.filter(x => key.has(lower(x.name))).map(x => `⚠️ Key enemy online: ${describe(x)}`);
-  if (moved.login.length >= (config.alertGroupSize ?? 5)) {
-    const top = [...moved.login].sort((a, b) => b.level - a.level).slice(0, 15);
-    lines.push(`🚨 ${moved.login.length} enemies logged in since the last check: ${top.map(describe).join(', ')}`);
-  }
-  if (lines.length) {
-    try {
-      const r = await fetch(webhook, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: lines.join('\n').slice(0, 1900), allowed_mentions: { parse: [] } }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!r.ok) console.warn(`Discord alert failed: HTTP ${r.status}`);
-    } catch { console.warn('Discord alert could not be sent'); }  // never print the webhook
-  }
-}
