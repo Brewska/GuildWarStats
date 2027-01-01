@@ -1,7 +1,7 @@
 {
   "world": "Westera",
   "guilds": ["Gobierno"],
-  "enemies": [],
-  "alertNames": [],
+  "enemies": [Gobierno],
+  "alertNames": ["Key Enemy One", "Key Enemy Two"],
   "alertGroupSize": 5
 }
