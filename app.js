@@ -141,8 +141,85 @@ function renderActivity() {
   }));
 
   const words = { login: 'logged in', logout: 'logged out', joined: 'joined the guild', left: 'left the guild' };
-  items('events', state.events.filter(e => e.guild === guild).slice(0, 60).map(e =>
+  items('events', [...state.events, ...(state.changes ?? [])].filter(e => e.guild === guild).sort((a, b) => b.at - a.at).slice(0, 60).map(e =>
     line(e.name, `${words[e.type] ?? `lost ${e.levels} level(s)`} · ${when(e.at)}`)), 'No changes observed yet.');
+}
+
+function table(id, headings, rows, empty) {
+  const head = el('tr'); head.append(...headings.map(h => el('th', h)));
+  const body = rows.map(cells => {
+    const tr = el('tr');
+    for (const c of cells) { const td = el('td'); td.append(c instanceof Node ? c : String(c ?? '—')); tr.append(td); }
+    return tr;
+  });
+  if (!body.length) { const tr = el('tr'), td = el('td', empty, 'muted'); td.colSpan = headings.length; tr.append(td); body.push(tr); }
+  $(id).replaceChildren(head, ...body);
+}
+
+const localHour = utc => new Date(Date.UTC(2027, 0, 1, utc)).getHours();
+const count = names => names.reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map());
+const ranked = map => [...map].sort((a, b) => b[1] - a[1]).slice(0, 50);
+
+function renderEnemies() {
+  const enemy = p => p?.guild && state.guilds[p.guild]?.enemy;
+  const all = Object.values(state.players).filter(enemy);
+  const none = Object.values(state.guilds).some(g => g.enemy) ? null : 'Add an enemy guild to config.json.';
+
+  table('enemyOnline', ['Character', 'Level', 'Vocation', 'Guild', 'Online for'],
+    all.filter(p => p.online).sort((a, b) => b.level - a.level)
+      .map(p => [charLink(p.name), p.level, p.vocation, p.guild, p.session ? hm((state.updated - p.session) / 1000) : '—']),
+    none ?? 'No enemies online.');
+
+  table('hunters', ['Character', 'Level', 'XP gained', 'Seen', 'Status'],
+    all.filter(p => state.updated - p.recentGainAt < 3 * 3600e3).sort((a, b) => b.recentGain - a.recentGain)
+      .map(p => [charLink(p.name), p.level, signed(p.recentGain), when(p.recentGainAt), p.online ? 'Online' : 'Offline']),
+    none ?? 'No XP increases seen in the last 3 hours.');
+
+  table('schedule', ['Character', 'Level', 'Most often online'],
+    all.filter(p => p.hours).sort((a, b) => b.level - a.level).slice(0, 100).map(p => [charLink(p.name), p.level,
+      Object.entries(p.hours).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([h]) => localHour(h)).sort((a, b) => a - b).map(h => `${h}:00`).join(', ')]),
+    none ?? 'Not enough data yet.');
+
+  const isName = n => enemy(state.players[n.toLowerCase()]);
+  table('teams', ['Character', 'Often with', 'Times together'],
+    ranked(new Map(Object.entries(state.pairs ?? {}).filter(([k, n]) => n >= 3 && k.split('|').every(isName))))
+      .map(([k, n]) => [...k.split('|').map(charLink), n]),
+    none ?? 'Needs at least 3 shared logins or logouts.');
+}
+
+function renderWar() {
+  const side = g => g && state.guilds[g] ? (state.guilds[g].enemy ? 'enemy' : 'us') : null;
+  const sideOf = n => side(state.players[n.toLowerCase()]?.guild);
+  const recent = Object.values(state.deaths).filter(d => Date.now() - d.at < 30 * DAY);
+  const involved = d => [...new Set([...(d.killers ?? []), ...(d.assists ?? [])])];
+  const ours = recent.filter(d => side(d.guild) === 'us');
+  const theirs = recent.filter(d => side(d.guild) === 'enemy');
+  const kills = theirs.filter(d => involved(d).some(n => sideOf(n) === 'us'));
+  const losses = ours.filter(d => involved(d).some(n => sideOf(n) === 'enemy'));
+
+  $('score').replaceChildren(...[['Enemy deaths by us', kills.length], ['Our deaths by them', losses.length]].map(([k, v]) => {
+    const card = el('div', k, 'card'); card.append(el('strong', String(v))); return card;
+  }));
+
+  const outsider = n => state.outsiders?.[n.toLowerCase()];
+  const guildOf = n => state.players[n.toLowerCase()]?.guild ?? outsider(n)?.guild ?? '—';
+  const levelOf = n => state.players[n.toLowerCase()]?.level ?? outsider(n)?.level ?? '—';
+  const attackers = count(ours.flatMap(involved).filter(n => sideOf(n) !== 'us'));
+
+  table('killers', ['Character', 'Level', 'Guild', 'Kills and assists'],
+    ranked(attackers).map(([n, c]) => [charLink(n), levelOf(n), guildOf(n), c]), 'No player kills on record.');
+  table('victims', ['Character', 'Level', 'Guild', 'Deaths', 'PvP'],
+    ranked(count(theirs.map(d => d.name))).map(([n, c]) => [charLink(n), levelOf(n), guildOf(n), c, theirs.filter(d => d.name === n && d.pvp).length]),
+    'No enemy deaths on record.');
+  table('makers', ['Character', 'Level', 'Vocation', 'Guild', 'Times seen'],
+    [...attackers].filter(([n]) => !sideOf(n) && outsider(n))
+      .sort((a, b) => (outsider(a[0]).level ?? 1e9) - (outsider(b[0]).level ?? 1e9) || b[1] - a[1]).slice(0, 100)
+      .map(([n, c]) => [charLink(n), levelOf(n), outsider(n).vocation, guildOf(n), c]),
+    'None identified yet.');
+  table('changes', ['Character', 'Change', 'Guild', 'When'],
+    (state.changes ?? []).filter(x => side(x.guild) === 'enemy').slice(0, 100)
+      .map(x => [charLink(x.name), x.type === 'joined' ? 'Joined' : 'Left', x.guild, when(x.at)]),
+    'No changes observed yet.');
 }
 
 function renderWatch() {
@@ -161,7 +238,7 @@ function render() {
   $('vocfilter').replaceChildren(new Option('All vocations', ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
   $('title').textContent = `${$('guild').value} · War Tracker`;
-  renderSummary(); renderHead(); renderRows(); renderDeaths(); renderActivity(); renderWatch();
+  renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
 }
 
 function beep() {

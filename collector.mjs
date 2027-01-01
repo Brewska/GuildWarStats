@@ -33,10 +33,18 @@ async function load(file, fallback) {
 }
 
 const config = await load('config.json');
+config.enemies ??= [];
+config.alertNames ??= [];
 const state = await load('data/state.json', {
   started: Date.now(), updated: null, xpChecked: 0,
   guilds: {}, players: {}, deaths: {}, events: [], hours: {}, days: {},
 });
+state.pairs ??= {};       // enemies who log in or out in the same check
+state.changes ??= [];     // roster joins and leaves
+state.outsiders ??= {};   // player killers who are not in a tracked guild
+const isEnemy = name => config.enemies.some(e => lower(e) === lower(name));
+const tracked = [...new Set([...config.guilds, ...config.enemies])];
+const moved = { login: [], logout: [] };
 const now = Date.now();
 const today = Math.floor(now / DAY);
 const gap = state.updated ? now - state.updated : Infinity;
@@ -49,7 +57,7 @@ if (!Array.isArray(world?.online_players)) throw new Error('No online list for t
 const online = new Set(world.online_players.map(p => lower(p.name)));
 
 const rosters = [];
-for (const name of config.guilds) {
+for (const name of tracked) {
   const g = (await get(`guild/${encodeURIComponent(name)}`)).guild;
   if (!g?.members?.length || lower(g.world) !== lower(config.world)) {
     throw new Error(`Guild "${name}" not found on ${config.world}`);
@@ -62,10 +70,10 @@ for (const g of rosters) {
   const before = state.guilds[g.name]?.members;
   const names = g.members.map(m => m.name);
   if (before) {
-    for (const n of names) if (!before.includes(n)) event('joined', n, g.name);
-    for (const n of before) if (!names.includes(n)) event('left', n, g.name);
+    for (const n of names) if (!before.includes(n)) state.changes.unshift({ at: now, type: 'joined', name: n, guild: g.name });
+    for (const n of before) if (!names.includes(n)) state.changes.unshift({ at: now, type: 'left', name: n, guild: g.name });
   }
-  state.guilds[g.name] = { members: names };
+  state.guilds[g.name] = { members: names, enemy: isEnemy(g.name) };
 
   for (const m of g.members) {
     const key = lower(m.name);
@@ -75,7 +83,12 @@ for (const g of rosters) {
     };
     const is = online.has(key);
     if (continuous && p.online && is) p.seconds += gap / 1000;
-    if (continuous && p.online !== undefined && p.online !== is) event(is ? 'login' : 'logout', m.name, g.name);
+    if (continuous && p.online !== undefined && p.online !== is) {
+      event(is ? 'login' : 'logout', m.name, g.name);
+      if (isEnemy(g.name)) moved[is ? 'login' : 'logout'].push({ name: m.name, level: m.level, vocation: m.vocation });
+      if (is) p.logins = (p.logins ?? 0) + 1;
+    }
+    if (is) { p.hours ??= {}; const h = new Date(now).getUTCHours(); p.hours[h] = (p.hours[h] ?? 0) + 1; }
     p.session = is ? (continuous && p.online ? p.session : now) : null;
     if (p.level > m.level) event('level-loss', m.name, g.name, { levels: p.level - m.level });
     Object.assign(p, { name: m.name, guild: g.name, level: m.level, vocation: m.vocation, rank: m.rank, online: is });
@@ -96,6 +109,15 @@ for (const name of Object.keys(state.guilds)) {
   if (!rosters.some(g => g.name === name)) delete state.guilds[name];
 }
 
+// Enemies who move together. Large waves (server save) are ignored.
+for (const list of Object.values(moved)) {
+  if (list.length < 2 || list.length > 12) continue;
+  const names = list.map(x => x.name).sort();
+  names.forEach((a, i) => names.slice(i + 1).forEach(b => {
+    state.pairs[`${a}|${b}`] = (state.pairs[`${a}|${b}`] ?? 0) + 1;
+  }));
+}
+
 // 2. Experience, once an hour. Tibia only publishes exact XP for the top 1000 per world.
 if (now - state.xpChecked >= 55 * 60e3) {
   try {
@@ -110,7 +132,7 @@ if (now - state.xpChecked >= 55 * 60e3) {
     for (const [key, xp] of found) {
       const p = state.players[key];
       if (p.firstXp === null) { p.firstXp = xp; p.firstXpAt = now; }
-      else if (xp > p.lastXp) p.gain += xp - p.lastXp;
+      else if (xp > p.lastXp) { p.gain += xp - p.lastXp; p.recentGain = xp - p.lastXp; p.recentGainAt = now; }
       else p.loss += p.lastXp - xp;
       p.lastXp = xp; p.lastXpAt = now;
       p.history[today] = xp;
@@ -137,9 +159,15 @@ for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
     for (const d of c.deaths ?? []) {
       const at = Date.parse(d.time);
       if (!Number.isFinite(at)) continue;
-      state.deaths[`${lower(p.name)}|${d.time}`] ??= {
-        at, name: p.name, guild: p.guild, level: d.level,
+      const key = `${lower(p.name)}|${d.time}`;
+      const players = list => (list ?? []).filter(k => k.player).map(k => k.name);
+      // Records saved by the earlier version have no killer names, so fill them in.
+      if (state.deaths[key]?.killers) continue;
+      state.deaths[key] = {
+        guild: p.guild, ...state.deaths[key],
+        at, name: p.name, level: d.level,
         pvp: (d.killers ?? []).some(k => k.player),
+        killers: players(d.killers), assists: players(d.assists),
         reason: d.reason || (d.killers ?? []).map(k => k.name).join(', '),
       };
     }
@@ -149,9 +177,49 @@ for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
 }
 if (failed) console.warn(`${failed} character pages could not be read; they will be retried`);
 
-state.events = state.events.slice(0, 500);
+// 4. Level and guild of outside killers, a few per run, refreshed weekly.
+const unknown = new Set();
+for (const d of Object.values(state.deaths)) {
+  if (now - d.at > 30 * DAY || !d.guild || isEnemy(d.guild)) continue;
+  for (const n of [...(d.killers ?? []), ...(d.assists ?? [])]) {
+    if (!current.has(lower(n)) && !(now - state.outsiders[lower(n)]?.checked < 7 * DAY)) unknown.add(n);
+  }
+}
+for (const name of [...unknown].slice(0, 25)) {
+  try {
+    const info = (await get(`character/${encodeURIComponent(name)}`, 1)).character?.character;
+    state.outsiders[lower(name)] = { name, level: info?.level || null, vocation: info?.vocation || null,
+      guild: info?.guild?.name || null, checked: now };
+  } catch { /* try again next run */ }
+  await sleep(PAUSE);
+}
+
+state.events = state.events.slice(0, 1000);
+state.changes = state.changes.slice(0, 500);
 state.updated = now;
 await mkdir('data', { recursive: true });
 await writeFile('data/state.tmp', JSON.stringify(state));
 await rename('data/state.tmp', 'data/state.json');
 console.log(`Saved ${current.size} members, ${online.size} players online on ${config.world}, ${Object.keys(state.deaths).length} deaths on record`);
+
+// 5. Discord alerts, only when the DISCORD_WEBHOOK secret is set.
+const webhook = process.env.DISCORD_WEBHOOK;
+if (webhook && moved.login.length) {
+  const key = new Set(config.alertNames.map(lower));
+  const describe = x => `${x.name} (${x.level} ${x.vocation})`;
+  const lines = moved.login.filter(x => key.has(lower(x.name))).map(x => `⚠️ Key enemy online: ${describe(x)}`);
+  if (moved.login.length >= (config.alertGroupSize ?? 5)) {
+    const top = [...moved.login].sort((a, b) => b.level - a.level).slice(0, 15);
+    lines.push(`🚨 ${moved.login.length} enemies logged in since the last check: ${top.map(describe).join(', ')}`);
+  }
+  if (lines.length) {
+    try {
+      const r = await fetch(webhook, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: lines.join('\n').slice(0, 1900), allowed_mentions: { parse: [] } }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) console.warn(`Discord alert failed: HTTP ${r.status}`);
+    } catch { console.warn('Discord alert could not be sent'); }  // never print the webhook
+  }
+}

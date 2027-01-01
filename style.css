@@ -30,3 +30,5 @@ th button { background:none; border:0; padding:0; font-weight:600; }
 #heat span { padding:6px 0; text-align:center; font-size:11px; border-radius:4px; }
 #peaks { display:flex; gap:3px; align-items:flex-end; height:140px; }
 #peaks div { flex:1; max-width:40px; background:var(--green); border-radius:3px 3px 0 0; min-height:1px; }
+#enemies .scroll, #war .scroll { max-height:360px; }
+#war .cards { margin-top:0; }

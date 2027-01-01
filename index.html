@@ -25,6 +25,8 @@
 <nav id="tabs" role="tablist">
   <button role="tab" data-tab="players">Players</button>
   <button role="tab" data-tab="deaths">Deaths</button>
+  <button role="tab" data-tab="enemies">Enemies</button>
+  <button role="tab" data-tab="war">War</button>
   <button role="tab" data-tab="activity">Activity</button>
   <button role="tab" data-tab="watch">Watchlist</button>
 </nav>
@@ -48,6 +50,36 @@
       <select id="deathfilter" aria-label="Death type"><option value="">All deaths</option><option value="pvp">Player kills</option><option value="pve">Other deaths</option></select>
     </div>
     <ul class="list" id="deathlist"></ul>
+  </section>
+
+  <section id="enemies" hidden>
+    <h2>Enemies online now</h2>
+    <p class="muted small">As of the last check.</p>
+    <div class="scroll"><table id="enemyOnline"></table></div>
+    <h2>Recently hunting</h2>
+    <p class="muted small">XP rose between hourly highscore checks. Only the top 1000 can appear.</p>
+    <div class="scroll"><table id="hunters"></table></div>
+    <h2>Usual play times (your local time)</h2>
+    <p class="muted small">Gets reliable after a week or two of tracking.</p>
+    <div class="scroll"><table id="schedule"></table></div>
+    <h2>Likely teams</h2>
+    <p class="muted small">Enemies who repeatedly log in or out in the same check. It can be coincidence.</p>
+    <div class="scroll"><table id="teams"></table></div>
+  </section>
+
+  <section id="war" hidden>
+    <h2>War score, last 30 days</h2>
+    <div class="cards" id="score"></div>
+    <h2>Who kills us most</h2>
+    <p class="muted small">Kills and assists on Gobierno members.</p>
+    <div class="scroll"><table id="killers"></table></div>
+    <h2>Which enemies die most</h2>
+    <div class="scroll"><table id="victims"></table></div>
+    <h2>Outside helpers and possible makers</h2>
+    <p class="muted small">Players outside tracked guilds who appear in our deaths. Low levels may be makers.</p>
+    <div class="scroll"><table id="makers"></table></div>
+    <h2>Enemy roster changes</h2>
+    <div class="scroll"><table id="changes"></table></div>
   </section>
 
   <section id="activity" hidden>
