@@ -50,6 +50,16 @@ const gap = state.updated ? now - state.updated : Infinity;
 const continuous = gap <= MAX_GAP;
 const event = (type, name, guild, extra = {}) => state.events.unshift({ at: now, type, name, guild, ...extra });
 
+// Today's boosted creature and boss. A failure keeps the last known value.
+try {
+  const creature = (await get('creatures', 2)).creatures?.boosted;
+  const boss = (await get('boostablebosses', 2)).boostable_bosses?.boosted;
+  const slim = x => x?.name ? { name: x.name, image: x.image_url } : null;
+  if (slim(creature) && slim(boss)) state.boosted = { creature: slim(creature), boss: slim(boss) };
+} catch (e) {
+  console.warn(`Boosted creature and boss not updated: ${e.message}`);
+}
+
 // 1. Rosters and who is online. If this fails the run stops and nothing changes.
 const world = (await get(`world/${encodeURIComponent(config.world)}`)).world;
 if (!Array.isArray(world?.online_players)) throw new Error('No online list for this world');

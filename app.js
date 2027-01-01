@@ -18,6 +18,9 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Boosted creature": "Criatura potenciada",
+ "Boosted boss": "Jefe potenciado",
+ "Rashid is in": "Rashid está en",
  "Loading…": "Cargando…",
  "Export data": "Exportar datos",
  "Sounds off": "Sonido apagado",
@@ -143,6 +146,7 @@ function translatePage() {
   for (const apply of fixed) apply(t);
   $('sound').textContent = t(audio ? 'Sounds on' : 'Sounds off');
   $('copystatus').textContent = '';
+  renderToday();
 }
 
 let state = null, audio = null, sort = { key: 'level', dir: -1 };
@@ -219,6 +223,28 @@ function renderDeaths() {
     .filter(d => d.guild === $('guild').value && (!type || (type === 'pvp') === d.pvp))
     .sort((a, b) => b.at - a.at).slice(0, 300);
   items('deathlist', list.map(d => line(d.name, `${t('Level')} ${d.level} · ${d.pvp ? 'PvP' : 'PvE'} · ${when(d.at)} · ${d.reason}`)), 'No deaths recorded yet.');
+}
+
+// Rashid's city, Sunday first. His day starts at server save, 10:00 German time.
+const RASHID = ['Carlin', 'Svargrond', 'Liberty Bay', 'Port Hope', 'Ankrahmun', 'Darashia', 'Edron'];
+function renderToday() {
+  const serverDay = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(Date.now() - 10 * 3600e3);
+  const city = RASHID[['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(serverDay)];
+  const card = (label, name, image) => {
+    const box = el('div', t(label), 'card');
+    const value = el('strong', name);
+    if (image?.startsWith('https://static.tibia.com/')) {
+      const img = el('img'); img.src = image; img.alt = '';
+      value.prepend(img);
+    }
+    box.append(value);
+    return box;
+  };
+  const { creature, boss } = state?.boosted ?? {};
+  $('today').replaceChildren(
+    card('Boosted creature', creature?.name ?? '—', creature?.image),
+    card('Boosted boss', boss?.name ?? '—', boss?.image),
+    card('Rashid is in', city));
 }
 
 function renderSummary() {
@@ -364,7 +390,7 @@ function render() {
   $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
   $('title').textContent = `${$('guild').value} · ${t('War Tracker')}`;
-  renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
+  renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
 }
 
 function beep() {
