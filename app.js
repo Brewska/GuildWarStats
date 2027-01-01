@@ -170,6 +170,11 @@ function renderEnemies() {
       .map(p => [charLink(p.name), p.level, p.vocation, p.guild, p.session ? hm((state.updated - p.session) / 1000) : '—']),
     none ?? 'No enemies online.');
 
+  const names = all.filter(p => p.online).sort((a, b) => b.level - a.level).map(p => p.name).join(', ');
+  $('copytext').value = names;
+  $('copytext').hidden = !names;
+  $('copyenemies').disabled = !names;
+
   table('hunters', ['Character', 'Level', 'XP gained', 'Seen', 'Status'],
     all.filter(p => state.updated - p.recentGainAt < 3 * 3600e3).sort((a, b) => b.recentGain - a.recentGain)
       .map(p => [charLink(p.name), p.level, signed(p.recentGain), when(p.recentGainAt), p.online ? 'Online' : 'Offline']),
@@ -284,6 +289,16 @@ $('sound').onclick = () => {
   if (audio) { audio.close(); audio = null; } else { audio = new AudioContext(); beep(); }
   $('sound').textContent = audio ? 'Sounds on' : 'Sounds off';
   $('sound').setAttribute('aria-pressed', !!audio);
+};
+$('copyenemies').onclick = async () => {
+  const box = $('copytext');
+  try {
+    await navigator.clipboard.writeText(box.value);
+    $('copystatus').textContent = `Copied ${box.value.split(', ').length} names (as of ${new Date(state.updated).toLocaleTimeString()})`;
+  } catch {
+    box.select();
+    $('copystatus').textContent = 'Press Ctrl+C to copy the selected names.';
+  }
 };
 $('watchform').onsubmit = e => {
   e.preventDefault();
