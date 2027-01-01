@@ -1,11 +1,11 @@
 const $ = id => document.getElementById(id);
 const DAY = 86400e3;
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
-const fmt = n => n == null ? '—' : n.toLocaleString();
-const signed = n => n == null ? '—' : (n > 0 ? '+' : '') + n.toLocaleString();
+const fmt = n => n == null ? '—' : n.toLocaleString(locale());
+const signed = n => n == null ? '—' : (n > 0 ? '+' : '') + n.toLocaleString(locale());
 const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : 'off';
 const hm = s => `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
-const when = t => new Date(t).toLocaleString();
+const when = time => new Date(time).toLocaleString(locale());
 const voc = v => (v || 'None').replace(/^(Elite|Royal|Master|Elder|Exalted) /, '');
 const charLink = name => {
   const a = el('a', name);
@@ -16,13 +16,142 @@ const charLink = name => {
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked */ } };
 
+// Spanish text, keyed by the English. Anything missing stays in English.
+const ES = {
+ "Loading…": "Cargando…",
+ "Export data": "Exportar datos",
+ "Sounds off": "Sonido apagado",
+ "Sounds on": "Sonido activado",
+ "Dear enemies, welcome! So sweet of you to check on yourselves.": "Queridos enemigos, ¡bienvenidos! Qué tierno que vengan a revisarse.",
+ "Your logins, your deaths, your little routines: all lovingly written down. Please keep dying, the charts look so empty without you.": "Sus conexiones, sus muertes, sus rutinitas: todo anotado con mucho cariño. Por favor sigan muriendo, las tablas se ven muy vacías sin ustedes.",
+ "Courtesy of Bibhatsu and Team Inferno": "Cortesía de Bibhatsu y Team Inferno",
+ "You're welcome.": "De nada.",
+ "Players": "Jugadores",
+ "Deaths": "Muertes",
+ "Enemies": "Enemigos",
+ "War": "Guerra",
+ "Activity": "Actividad",
+ "Watchlist": "Vigilados",
+ "Search character": "Buscar personaje",
+ "Status": "Estado",
+ "All players": "Todos los jugadores",
+ "Online": "En línea",
+ "Offline": "Desconectado",
+ "Vocation": "Vocación",
+ "All vocations": "Todas las vocaciones",
+ "All deaths": "Todas las muertes",
+ "Player kills": "Por jugadores",
+ "Other deaths": "Otras muertes",
+ "Death type": "Tipo de muerte",
+ "Exact XP exists only for characters in the world's top 1000. Gains and losses are net changes between hourly checks. 30-day XP appears after 30 days of tracking.": "La XP exacta solo existe para los 1000 mejores del mundo. Las ganancias y pérdidas son cambios netos entre revisiones de cada hora. La XP de 30 días aparece tras 30 días de registro.",
+ "Enemies online now": "Enemigos en línea ahora",
+ "Copy names": "Copiar nombres",
+ "Online enemy names": "Nombres de enemigos en línea",
+ "As of the last check.": "Según la última revisión.",
+ "Recently hunting": "Cazando recientemente",
+ "XP rose between hourly highscore checks. Only the top 1000 can appear.": "Su XP subió entre revisiones de cada hora. Solo puede aparecer el top 1000.",
+ "Usual play times (your local time)": "Horarios habituales (tu hora local)",
+ "Gets reliable after a week or two of tracking.": "Es confiable tras una o dos semanas de registro.",
+ "Likely teams": "Posibles equipos",
+ "Enemies who repeatedly log in or out in the same check. It can be coincidence.": "Enemigos que entran o salen en la misma revisión varias veces. Puede ser coincidencia.",
+ "Which enemies die most": "Qué enemigos mueren más",
+ "Outside helpers and possible makers": "Ayudantes externos y posibles makers",
+ "Players outside tracked guilds who appear in our deaths. Low levels may be makers.": "Jugadores fuera de las guilds registradas que aparecen en nuestras muertes. Los de nivel bajo pueden ser makers.",
+ "Enemy roster changes": "Cambios en la guild enemiga",
+ "Guilds": "Guilds",
+ "Average online by hour (your local time)": "Promedio en línea por hora (tu hora local)",
+ "Daily peak online, last 30 days (UTC dates)": "Máximo diario en línea, últimos 30 días (fechas UTC)",
+ "Recent events": "Eventos recientes",
+ "Character name": "Nombre del personaje",
+ "Notes": "Notas",
+ "Save": "Guardar",
+ "Notes are saved only in this browser.": "Las notas se guardan solo en este navegador.",
+ "Character": "Personaje",
+ "Level": "Nivel",
+ "Rank": "Rango",
+ "30-day XP": "XP 30 días",
+ "Net XP": "XP neta",
+ "XP gained": "XP ganada",
+ "XP lost": "XP perdida",
+ "Time online": "Tiempo en línea",
+ "Session": "Sesión",
+ "Level change": "Cambio de nivel",
+ "No players match.": "No hay jugadores que coincidan.",
+ "No deaths recorded yet.": "Aún no hay muertes registradas.",
+ "Online levels combined": "Niveles en línea sumados",
+ "Average online level": "Nivel promedio en línea",
+ "Deaths, 24h": "Muertes, 24h",
+ "PvP deaths, 24h": "Muertes PvP, 24h",
+ "Deaths, 7d": "Muertes, 7 días",
+ "Deaths, 30d": "Muertes, 30 días",
+ "Tracked net XP": "XP neta registrada",
+ "Online by vocation": "En línea por vocación",
+ "No guilds tracked.": "No hay guilds registradas.",
+ "No samples": "Sin datos",
+ "logged in": "se conectó",
+ "logged out": "se desconectó",
+ "joined the guild": "entró a la guild",
+ "left the guild": "salió de la guild",
+ "No changes observed yet.": "Aún no se observan cambios.",
+ "Add an enemy guild to config.json.": "Agrega una guild enemiga en config.json.",
+ "Guild": "Guild",
+ "Online for": "En línea desde hace",
+ "No enemies online.": "No hay enemigos en línea.",
+ "Seen": "Visto",
+ "No XP increases seen in the last 3 hours.": "Sin subidas de XP en las últimas 3 horas.",
+ "Most often online": "Suele estar en línea",
+ "Not enough data yet.": "Aún no hay suficientes datos.",
+ "Often with": "Suele estar con",
+ "Times together": "Veces juntos",
+ "Needs at least 3 shared logins or logouts.": "Se necesitan al menos 3 entradas o salidas juntos.",
+ "No enemy deaths on record.": "No hay muertes enemigas registradas.",
+ "Times seen": "Veces visto",
+ "None identified yet.": "Ninguno identificado todavía.",
+ "Change": "Cambio",
+ "When": "Cuándo",
+ "Joined": "Entró",
+ "Left": "Salió",
+ "Not in a tracked guild": "No está en una guild registrada",
+ "Remove": "Quitar",
+ "Nobody on the watchlist.": "No hay nadie en la lista.",
+ "War Tracker": "Rastreador de Guerra",
+ "Press Ctrl+C to copy the selected names.": "Presiona Ctrl+C para copiar los nombres.",
+ "No data yet. Run the \"Track guild\" workflow once.": "Aún no hay datos. Ejecuta \"Track guild\" una vez.",
+ "Collector looks stopped; check the Actions tab": "El recolector parece detenido; revisa la pestaña Actions"
+};
+let lang = stored('war-lang', navigator.language.startsWith('es') ? 'es' : 'en');
+const t = text => lang === 'es' ? ES[text] ?? text : text;
+const pick = (en, es) => lang === 'es' ? es : en;
+const locale = () => pick('en-US', 'es');
+
+// Remember the page's fixed text before anything is drawn, so it can be switched.
+const fixed = [];
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+for (let node; (node = walker.nextNode());) {
+  const english = node.nodeValue.trim();
+  if (ES[english]) fixed.push(value => { node.nodeValue = value(english); });
+}
+for (const attr of ['placeholder', 'aria-label']) {
+  for (const e of document.querySelectorAll(`[${attr}]`)) {
+    const english = e.getAttribute(attr);
+    if (ES[english]) fixed.push(value => e.setAttribute(attr, value(english)));
+  }
+}
+function translatePage() {
+  document.documentElement.lang = lang;
+  $('lang').value = lang;
+  for (const apply of fixed) apply(t);
+  $('sound').textContent = t(audio ? 'Sounds on' : 'Sounds off');
+  $('copystatus').textContent = '';
+}
+
 let state = null, audio = null, sort = { key: 'level', dir: -1 };
 const watch = stored('war-watch', {});
 
 // [key, heading, value used to sort, text shown, colour]
 const columns = [
   ['name', 'Character', p => p.name, p => p.name],
-  ['online', 'Status', p => Number(p.online), p => p.online ? '● Online' : '○ Offline', p => p.online ? 'up' : 'off'],
+  ['online', 'Status', p => Number(p.online), p => (p.online ? '● ' : '○ ') + t(p.online ? 'Online' : 'Offline'), p => p.online ? 'up' : 'off'],
   ['level', 'Level', p => p.level, p => p.level],
   ['vocation', 'Vocation', p => voc(p.vocation), p => p.vocation],
   ['rank', 'Rank', p => p.rank, p => p.rank],
@@ -47,7 +176,7 @@ function members() {
 
 function renderHead() {
   $('head').replaceChildren(...columns.map(([key, label]) => {
-    const th = el('th'), b = el('button', label + (sort.key === key ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''));
+    const th = el('th'), b = el('button', t(label) + (sort.key === key ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''));
     b.onclick = () => {
       sort = { key, dir: sort.key === key ? -sort.dir : (['name', 'vocation', 'rank'].includes(key) ? 1 : -1) };
       renderHead(); renderRows();
@@ -76,11 +205,11 @@ function renderRows() {
     }
     return tr;
   }));
-  if (!list.length) $('rows').append(el('tr', 'No players match.'));
+  if (!list.length) $('rows').append(el('tr', t('No players match.')));
 }
 
 function items(id, list, empty) {
-  $(id).replaceChildren(...(list.length ? list : [el('li', empty, 'muted')]));
+  $(id).replaceChildren(...(list.length ? list : [el('li', t(empty), 'muted')]));
 }
 function line(name, text) { const li = el('li'); li.append(charLink(name), ' · ' + text); return li; }
 
@@ -89,7 +218,7 @@ function renderDeaths() {
   const list = Object.values(state.deaths)
     .filter(d => d.guild === $('guild').value && (!type || (type === 'pvp') === d.pvp))
     .sort((a, b) => b.at - a.at).slice(0, 300);
-  items('deathlist', list.map(d => line(d.name, `level ${d.level} · ${d.pvp ? 'PvP' : 'PvE'} · ${when(d.at)} · ${d.reason}`)), 'No deaths recorded yet.');
+  items('deathlist', list.map(d => line(d.name, `${t('Level')} ${d.level} · ${d.pvp ? 'PvP' : 'PvE'} · ${when(d.at)} · ${d.reason}`)), 'No deaths recorded yet.');
 }
 
 function renderSummary() {
@@ -109,9 +238,9 @@ function renderSummary() {
     'Tracked net XP': tracked.length ? signed(tracked.reduce((s, p) => s + p.net, 0)) : '—',
   };
   $('metrics').replaceChildren(...Object.entries(cards).map(([k, v]) => {
-    const card = el('div', k, 'card'); card.append(el('strong', String(v))); return card;
+    const card = el('div', t(k), 'card'); card.append(el('strong', String(v))); return card;
   }));
-  $('vocations').textContent = 'Online by vocation: ' + ['Knight', 'Paladin', 'Sorcerer', 'Druid', 'Monk']
+  $('vocations').textContent = t('Online by vocation') + ': ' + ['Knight', 'Paladin', 'Sorcerer', 'Druid', 'Monk']
     .map(v => `${v} ${on.filter(p => voc(p.vocation) === v).length}`).join(' · ');
 }
 
@@ -119,7 +248,8 @@ function renderActivity() {
   const guild = $('guild').value;
   items('compare', Object.keys(state.guilds).map(name => {
     const all = Object.values(state.players).filter(p => p.guild === name), on = all.filter(p => p.online);
-    return el('li', `${name}: ${on.length} online of ${all.length} · ${fmt(on.reduce((s, p) => s + p.level, 0))} combined levels`);
+    const levels = fmt(on.reduce((s, p) => s + p.level, 0));
+    return el('li', pick(`${name}: ${on.length} online of ${all.length} · ${levels} combined levels`, `${name}: ${on.length} en línea de ${all.length} · ${levels} niveles sumados`));
   }), 'No guilds tracked.');
 
   const byLocal = {};
@@ -130,7 +260,7 @@ function renderActivity() {
   $('heat').replaceChildren(...Array.from({ length: 24 }, (_, i) => {
     const v = byLocal[i], cell = el('span', `${i}h`);
     cell.style.background = v == null ? '#2d3a4f' : `rgba(55,210,150,${0.1 + 0.6 * v / max})`;
-    cell.title = v == null ? 'No samples' : `${v.toFixed(1)} online on average`;
+    cell.title = v == null ? t('No samples') : `${v.toFixed(1)} ${pick('online on average', 'en línea en promedio')}`;
     return cell;
   }));
 
@@ -142,17 +272,17 @@ function renderActivity() {
 
   const words = { login: 'logged in', logout: 'logged out', joined: 'joined the guild', left: 'left the guild' };
   items('events', [...state.events, ...(state.changes ?? [])].filter(e => e.guild === guild).sort((a, b) => b.at - a.at).slice(0, 60).map(e =>
-    line(e.name, `${words[e.type] ?? `lost ${e.levels} level(s)`} · ${when(e.at)}`)), 'No changes observed yet.');
+    line(e.name, `${words[e.type] ? t(words[e.type]) : pick(`lost ${e.levels} level(s)`, `perdió ${e.levels} nivel(es)`)} · ${when(e.at)}`)), 'No changes observed yet.');
 }
 
 function table(id, headings, rows, empty) {
-  const head = el('tr'); head.append(...headings.map(h => el('th', h)));
+  const head = el('tr'); head.append(...headings.map(h => el('th', t(h))));
   const body = rows.map(cells => {
     const tr = el('tr');
     for (const c of cells) { const td = el('td'); td.append(c instanceof Node ? c : String(c ?? '—')); tr.append(td); }
     return tr;
   });
-  if (!body.length) { const tr = el('tr'), td = el('td', empty, 'muted'); td.colSpan = headings.length; tr.append(td); body.push(tr); }
+  if (!body.length) { const tr = el('tr'), td = el('td', t(empty), 'muted'); td.colSpan = headings.length; tr.append(td); body.push(tr); }
   $(id).replaceChildren(head, ...body);
 }
 
@@ -177,7 +307,7 @@ function renderEnemies() {
 
   table('hunters', ['Character', 'Level', 'XP gained', 'Seen', 'Status'],
     all.filter(p => state.updated - p.recentGainAt < 3 * 3600e3).sort((a, b) => b.recentGain - a.recentGain)
-      .map(p => [charLink(p.name), p.level, signed(p.recentGain), when(p.recentGainAt), p.online ? 'Online' : 'Offline']),
+      .map(p => [charLink(p.name), p.level, signed(p.recentGain), when(p.recentGainAt), t(p.online ? 'Online' : 'Offline')]),
     none ?? 'No XP increases seen in the last 3 hours.');
 
   table('schedule', ['Character', 'Level', 'Most often online'],
@@ -199,20 +329,11 @@ function renderWar() {
   const involved = d => [...new Set([...(d.killers ?? []), ...(d.assists ?? [])])];
   const ours = recent.filter(d => side(d.guild) === 'us');
   const theirs = recent.filter(d => side(d.guild) === 'enemy');
-  const kills = theirs.filter(d => involved(d).some(n => sideOf(n) === 'us'));
-  const losses = ours.filter(d => involved(d).some(n => sideOf(n) === 'enemy'));
-
-  $('score').replaceChildren(...[['Enemy deaths by us', kills.length], ['Our deaths by them', losses.length]].map(([k, v]) => {
-    const card = el('div', k, 'card'); card.append(el('strong', String(v))); return card;
-  }));
-
   const outsider = n => state.outsiders?.[n.toLowerCase()];
   const guildOf = n => state.players[n.toLowerCase()]?.guild ?? outsider(n)?.guild ?? '—';
   const levelOf = n => state.players[n.toLowerCase()]?.level ?? outsider(n)?.level ?? '—';
   const attackers = count(ours.flatMap(involved).filter(n => sideOf(n) !== 'us'));
 
-  table('killers', ['Character', 'Level', 'Guild', 'Kills and assists'],
-    ranked(attackers).map(([n, c]) => [charLink(n), levelOf(n), guildOf(n), c]), 'No player kills on record.');
   table('victims', ['Character', 'Level', 'Guild', 'Deaths', 'PvP'],
     ranked(count(theirs.map(d => d.name))).map(([n, c]) => [charLink(n), levelOf(n), guildOf(n), c, theirs.filter(d => d.name === n && d.pvp).length]),
     'No enemy deaths on record.');
@@ -223,15 +344,15 @@ function renderWar() {
     'None identified yet.');
   table('changes', ['Character', 'Change', 'Guild', 'When'],
     (state.changes ?? []).filter(x => side(x.guild) === 'enemy').slice(0, 100)
-      .map(x => [charLink(x.name), x.type === 'joined' ? 'Joined' : 'Left', x.guild, when(x.at)]),
+      .map(x => [charLink(x.name), t(x.type === 'joined' ? 'Joined' : 'Left'), x.guild, when(x.at)]),
     'No changes observed yet.');
 }
 
 function renderWatch() {
   items('watchlist', Object.entries(watch).map(([name, note]) => {
     const p = state.players[name.toLowerCase()];
-    const li = line(name, `${p?.guild ? (p.online ? 'Online' : 'Offline') : 'Not in a tracked guild'}${note ? ' · ' + note : ''}`);
-    const b = el('button', 'Remove');
+    const li = line(name, `${t(p?.guild ? (p.online ? 'Online' : 'Offline') : 'Not in a tracked guild')}${note ? ' · ' + note : ''}`);
+    const b = el('button', t('Remove'));
     b.onclick = () => { delete watch[name]; store('war-watch', watch); renderWatch(); };
     li.append(b);
     return li;
@@ -240,9 +361,9 @@ function renderWatch() {
 
 function render() {
   const vocs = [...new Set(members().map(p => voc(p.vocation)))].sort(), chosen = $('vocfilter').value;
-  $('vocfilter').replaceChildren(new Option('All vocations', ''), ...vocs.map(v => new Option(v, v)));
+  $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
-  $('title').textContent = `${$('guild').value} · War Tracker`;
+  $('title').textContent = `${$('guild').value} · ${t('War Tracker')}`;
   renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
 }
 
@@ -265,12 +386,14 @@ async function refresh() {
     $('guild').replaceChildren(...Object.keys(state.guilds).map(n => new Option(n, n)));
     if (state.guilds[chosen]) $('guild').value = chosen;
     const age = Math.round((Date.now() - state.updated) / 60000);
-    $('status').textContent = `Data collected ${when(state.updated)} (${age} min ago) · tracking since ${new Date(state.started).toLocaleDateString()}` +
-      (age > 60 ? ' · ⚠ Collector looks stopped; check the Actions tab' : '');
+    const since = new Date(state.started).toLocaleDateString(locale());
+    $('status').textContent = pick(`Data collected ${when(state.updated)} (${age} min ago) · tracking since ${since}`,
+      `Datos de ${when(state.updated)} (hace ${age} min) · registrando desde ${since}`) +
+      (age > 60 ? ` · ⚠ ${t('Collector looks stopped; check the Actions tab')}` : '');
     $('status').className = age > 60 ? 'down' : 'muted';
     render();
   } catch (e) {
-    $('status').textContent = e.message;
+    $('status').textContent = t(e.message);
     $('status').className = 'down';
   }
 }
@@ -287,17 +410,18 @@ $('deathfilter').onchange = () => state && renderDeaths();
 $('guild').onchange = () => { store('war-guild', $('guild').value); render(); };
 $('sound').onclick = () => {
   if (audio) { audio.close(); audio = null; } else { audio = new AudioContext(); beep(); }
-  $('sound').textContent = audio ? 'Sounds on' : 'Sounds off';
+  $('sound').textContent = t(audio ? 'Sounds on' : 'Sounds off');
   $('sound').setAttribute('aria-pressed', !!audio);
 };
 $('copyenemies').onclick = async () => {
   const box = $('copytext');
   try {
     await navigator.clipboard.writeText(box.value);
-    $('copystatus').textContent = `Copied ${box.value.split(', ').length} names (as of ${new Date(state.updated).toLocaleTimeString()})`;
+    $('copystatus').textContent = pick(`Copied ${box.value.split(', ').length} names (as of ${new Date(state.updated).toLocaleTimeString(locale())})`,
+      `Nombres copiados: ${box.value.split(', ').length} (revisión de las ${new Date(state.updated).toLocaleTimeString(locale())})`);
   } catch {
     box.select();
-    $('copystatus').textContent = 'Press Ctrl+C to copy the selected names.';
+    $('copystatus').textContent = t('Press Ctrl+C to copy the selected names.');
   }
 };
 $('watchform').onsubmit = e => {
@@ -307,6 +431,8 @@ $('watchform').onsubmit = e => {
   watch[name] = $('watchnote').value.trim();
   store('war-watch', watch); e.target.reset(); renderWatch();
 };
+$('lang').onchange = () => { lang = $('lang').value; store('war-lang', lang); translatePage(); if (state) refresh(); };
+translatePage();
 showTab('players');
 refresh();
 setInterval(refresh, 60000);

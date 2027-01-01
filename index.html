@@ -13,6 +13,7 @@
     <p class="muted" id="status" role="status">Loading…</p>
   </div>
   <div class="actions">
+    <select id="lang" aria-label="Language / Idioma"><option value="en">English</option><option value="es">Español</option></select>
     <select id="guild" aria-label="Guild"></select>
     <button id="sound" aria-pressed="false">Sounds off</button>
     <a class="button" href="data/state.json" download="guild-tracking-backup.json">Export data</a>
@@ -22,7 +23,7 @@
 <aside class="taunt">
   <p>Dear enemies, welcome! So sweet of you to check on yourselves.</p>
   <p>Your logins, your deaths, your little routines: all lovingly written down. Please keep dying, the charts look so empty without you.</p>
-  <strong>Courtesy of Bibhatsu</strong>
+  <strong>Courtesy of Bibhatsu and Team Inferno</strong>
   <p class="small">You're welcome.</p>
 </aside>
 
@@ -77,11 +78,6 @@
   </section>
 
   <section id="war" hidden>
-    <h2>War score, last 30 days</h2>
-    <div class="cards" id="score"></div>
-    <h2>Who kills us most</h2>
-    <p class="muted small">Kills and assists on Gobierno members.</p>
-    <div class="scroll"><table id="killers"></table></div>
     <h2>Which enemies die most</h2>
     <div class="scroll"><table id="victims"></table></div>
     <h2>Outside helpers and possible makers</h2>
