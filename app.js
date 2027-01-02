@@ -416,7 +416,7 @@ function renderWar() {
     // The loss is split between every non-enemy player in the kill.
     const share = d.level ? xpLost(d.level) / involved(d).filter(n => !targets.includes(state.players[n.toLowerCase()]?.guild)).length : 0;
     for (const n of involved(d)) {
-      if (targets.includes(state.players[n.toLowerCase()]?.guild) || (team.size && !team.has(n.toLowerCase()))) continue;
+      if (targets.includes(state.players[n.toLowerCase()]?.guild) || (team.size && !team.has(n.toLowerCase())) || isIgnored(n)) continue;
       const s = scores.get(n) ?? { week: 0, month: 0, all: 0 };
       const age = Date.now() - d.at;
       s.all++; if (age < 30 * DAY) s.month++; if (age < 7 * DAY) s.week++;
@@ -612,7 +612,7 @@ async function refresh() {
   try {
     const r = await fetch('data/state.json', { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status === 404 ? 'No data yet. Run the "Track guild" workflow once.' : `HTTP ${r.status}`);
-    const next = await r.json();
+    const next = hideIgnored(await r.json());
     if (state && next.updated !== state.updated && next.events.some(e => e.at === next.updated && e.type.startsWith('log'))) beep();
     state = next;
     const chosen = $('guild').value || stored('war-guild', '');
@@ -629,6 +629,24 @@ async function refresh() {
     $('status').textContent = t(e.message);
     $('status').className = 'down';
   }
+}
+
+// Friends named under "ignore" in config.json are left out of every list.
+let ignored = new Set();
+const isIgnored = name => ignored.has(String(name ?? '').toLowerCase());
+function hideIgnored(data) {
+  ignored = new Set((data.ignore ?? []).map(n => n.toLowerCase()));
+  for (const group of ['players', 'hunted', 'outsiders']) {
+    for (const key of Object.keys(data[group] ?? {})) if (isIgnored(key)) delete data[group][key];
+  }
+  for (const [key, d] of Object.entries(data.deaths ?? {})) if (isIgnored(d.name)) delete data.deaths[key];
+  for (const h of Object.values(data.hunted ?? {})) {
+    for (const [key, k] of Object.entries(h.kills)) if (isIgnored(k.victim)) delete h.kills[key];
+    if (!Object.keys(h.kills).length) delete data.hunted[h.name.toLowerCase()];
+  }
+  data.events = (data.events ?? []).filter(e => !isIgnored(e.name));
+  data.changes = (data.changes ?? []).filter(e => !isIgnored(e.name));
+  return data;
 }
 
 function showTab(name) {

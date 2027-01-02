@@ -99,8 +99,10 @@ if (germanHour < 10 || germanHour >= 12) {
     state.bosses = {};
     for (const name of BOSSES) {
       const e = byRace.get(lower(name));
-      const seen = old[name]?.seen ?? [];
-      if (e && (e.last_day_killed > 0 || e.last_day_players_killed > 0) && !seen.includes(yesterday)) seen.push(yesterday);
+      // Past kill dates typed into "bossHistory" in config.json are merged in.
+      const typed = (config.bossHistory?.[name] ?? []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+      const seen = [...new Set([...(old[name]?.seen ?? []), ...typed])].sort();
+      if (e && (e.last_day_killed > 0 || e.last_day_players_killed > 0) && !seen.includes(yesterday)) { seen.push(yesterday); seen.sort(); }
       state.bosses[name] = { seen: seen.slice(-30), week: Boolean(e && (e.last_week_killed > 0 || e.last_week_players_killed > 0)) };
     }
   } catch (e) {
@@ -304,6 +306,7 @@ state.changes = state.changes.slice(0, 500);
 state.updated = now;
 state.team = config.team;
 state.blessings = config.blessings ?? 7;
+state.ignore = config.ignore ?? [];  // friends the site should not show
 await mkdir('data', { recursive: true });
 await writeFile('data/state.tmp', JSON.stringify(state));
 await rename('data/state.tmp', 'data/state.json');
