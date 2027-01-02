@@ -18,6 +18,14 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Possible enemies": "Posibles enemigos",
+ "Have only assisted in killing an Inferno member, never made the kill.": "Solo han ayudado a matar a un miembro de Inferno, nunca lo han matado.",
+ "No possible enemies yet.": "Todavía no hay posibles enemigos.",
+ "Added automatically: players who killed an Inferno member.": "Se añaden solos: jugadores que mataron a un miembro de Inferno.",
+ "Nobody on the hunted list yet.": "Todavía no hay nadie en la lista de caza.",
+ "No guild": "Sin guild",
+ "My notes": "Mis notas",
+ "Hunted list": "Lista de caza",
  "Gobierno Depot Sitters": "Gobierno: sentados en el depot",
  "Experience taken highscores": "Tabla de experiencia quitada",
  "No player kills on record.": "No hay muertes por jugadores registradas.",
@@ -419,6 +427,26 @@ function renderWar() {
 }
 
 function renderWatch() {
+  const missing = state.missingGuilds ?? [];
+  $('huntwarn').textContent = missing.length ? pick(`Guild not found: ${missing.join(', ')}. Check "protect" in config.json.`,
+    `Guild no encontrada: ${missing.join(', ')}. Revisa "protect" en config.json.`) : '';
+  const latest = h => Math.max(...Object.values(h.kills).map(k => k.at));
+  const listed = Object.values(state.hunted ?? {}).sort((a, b) => latest(b) - latest(a));
+  const killed = h => Object.values(h.kills).some(k => !k.assist);
+  const entry = h => {
+    const key = h.name.toLowerCase(), info = state.players[key] ?? state.outsiders?.[key];
+    const li = el('li'), who = el('div');
+    who.append(charLink(h.name), info ? ` · ${t('Level')} ${info.level ?? '—'} · ${info.guild ?? t('No guild')}` : '');
+    const kills = Object.values(h.kills).sort((a, b) => b.at - a.at);
+    li.append(who, ...kills.slice(0, 10).map(k => el('div', pick(
+      `${k.assist ? 'Helped kill' : 'Killed'} ${k.victim} (level ${k.level}) on ${when(k.at)}`,
+      `${k.assist ? 'Ayudó a matar a' : 'Mató a'} ${k.victim} (nivel ${k.level}) el ${when(k.at)}`), 'muted small')));
+    if (kills.length > 10) li.append(el('div', pick(`and ${kills.length - 10} earlier`, `y ${kills.length - 10} anteriores`), 'muted small'));
+    return li;
+  };
+  items('hunted', listed.filter(killed).map(entry), 'Nobody on the hunted list yet.');
+  items('possible', listed.filter(h => !killed(h)).map(entry), 'No possible enemies yet.');
+
   items('watchlist', Object.entries(watch).map(([name, note]) => {
     const p = state.players[name.toLowerCase()];
     const li = line(name, `${t(p?.guild ? (p.online ? 'Online' : 'Offline') : 'Not in a tracked guild')}${note ? ' · ' + note : ''}`);

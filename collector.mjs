@@ -35,6 +35,7 @@ async function load(file, fallback) {
 const config = await load('config.json');
 config.enemies ??= [];
 config.team ??= [];
+config.protect ??= ['Inferno'];  // guilds whose killers go on the hunted list
 const state = await load('data/state.json', {
   started: Date.now(), updated: null, xpChecked: 0,
   guilds: {}, players: {}, deaths: {}, events: [], hours: {}, days: {},
@@ -42,6 +43,8 @@ const state = await load('data/state.json', {
 state.pairs ??= {};       // enemies who log in or out in the same check
 state.changes ??= [];     // roster joins and leaves
 state.outsiders ??= {};   // player killers who are not in a tracked guild
+state.hunted ??= {};      // players who killed a protected guild member, with each kill
+state.guarded ??= {};     // when each protected member's death list was last read
 const isEnemy = name => config.enemies.some(e => lower(e) === lower(name));
 const tracked = [...new Set([...config.guilds, ...config.enemies])];
 const moved = { login: [], logout: [] };
@@ -187,6 +190,43 @@ for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
 }
 if (failed) console.warn(`${failed} character pages could not be read; they will be retried`);
 
+// Protected guilds. Only their killers are published, not their roster or online times.
+// A missing guild is reported on the site and does not stop the run.
+const guarded = new Map(), missing = [];
+for (const guild of config.protect) {
+  try {
+    const g = (await get(`guild/${encodeURIComponent(guild)}`)).guild;
+    if (!g?.members?.length || lower(g.world) !== lower(config.world)) throw new Error(`not found on ${config.world}`);
+    for (const m of g.members) guarded.set(lower(m.name), m.name);
+  } catch (e) {
+    missing.push(guild);
+    console.warn(`Protected guild "${guild}" skipped: ${e.message}`);
+  }
+}
+const due = [...guarded].sort((a, b) => (state.guarded[a[0]] ?? 0) - (state.guarded[b[0]] ?? 0)).slice(0, DEATH_BATCH);
+for (const [key, name] of due) {
+  try {
+    const c = (await get(`character/${encodeURIComponent(name)}`, 2)).character;
+    if (!c?.character?.name) throw new Error('No character in response');
+    for (const d of c.deaths ?? []) {
+      const at = Date.parse(d.time);
+      if (!Number.isFinite(at)) continue;
+      for (const [list, assist] of [[d.killers, false], [d.assists, true]]) {
+        for (const k of list ?? []) {
+          if (!k.player || guarded.has(lower(k.name))) continue;
+          const h = state.hunted[lower(k.name)] ??= { name: k.name, kills: {} };
+          const id = `${key}|${d.time}`;
+          if (!h.kills[id] || !assist) h.kills[id] = { at, victim: name, level: d.level, assist };
+        }
+      }
+    }
+    state.guarded[key] = now;
+  } catch { /* try again next run */ }
+  await sleep(PAUSE);
+}
+for (const key of guarded.keys()) delete state.hunted[key];  // joined a protected guild
+state.missingGuilds = missing;
+
 // 4. Level and guild of outside killers, a few per run, refreshed weekly.
 const unknown = new Set();
 for (const d of Object.values(state.deaths)) {
@@ -194,6 +234,9 @@ for (const d of Object.values(state.deaths)) {
   for (const n of [...(d.killers ?? []), ...(d.assists ?? [])]) {
     if (!current.has(lower(n)) && !(now - state.outsiders[lower(n)]?.checked < 7 * DAY)) unknown.add(n);
   }
+}
+for (const h of Object.values(state.hunted)) {
+  if (!current.has(lower(h.name)) && !(now - state.outsiders[lower(h.name)]?.checked < 7 * DAY)) unknown.add(h.name);
 }
 for (const name of [...unknown].slice(0, 25)) {
   try {
