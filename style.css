@@ -14,7 +14,7 @@ h2 { font-size:18px; margin:24px 0 8px; padding:4px 12px; color:var(--gold); tex
   background:linear-gradient(#6b4a26,#3f2a14); border:2px solid #1c1208; box-shadow:inset 0 0 0 1px #b58c4a; }
 header, .actions, .filters, nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 header { justify-content:space-between; padding:14px 18px; border:3px solid #1c1208; box-shadow:inset 0 0 0 2px #b58c4a,0 6px 18px #0008;
-  background:repeating-linear-gradient(90deg,#4a3019 0 38px,#432b16 38px 40px); }
+  background:repeating-linear-gradient(90deg,#454a52 0 38px,#3c4148 38px 40px); }
 header p { margin:2px 0 0; color:var(--light); }
 header .down, header p.down { color:#ff9a8c; }
 main { background:var(--panel); color:var(--text); padding:14px; border:3px solid #1c1208; box-shadow:inset 0 0 0 2px #b58c4a,0 8px 24px #000a; }
@@ -59,3 +59,5 @@ main h2:first-child { margin-top:0; }
 .taunt strong { display:block; margin-top:6px; font:bold 24px "Palatino Linotype",Palatino,Georgia,serif; color:var(--gold); text-shadow:2px 2px 0 #000; }
 #today strong { display:flex; align-items:center; gap:10px; font-size:20px; }
 #today img { width:64px; height:64px; object-fit:contain; }
+.brand { display:flex; align-items:center; gap:14px; }
+.sitter { width:96px; height:96px; flex:none; }

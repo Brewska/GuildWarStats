@@ -18,6 +18,7 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Depot Sitter": "Sentado en el depot",
  "Experience taken highscores": "Tabla de experiencia quitada",
  "No player kills on record.": "No hay muertes por jugadores registradas.",
  "Kill highscores": "Tabla de muertes causadas",
@@ -87,7 +88,6 @@ const ES = {
  "Level change": "Cambio de nivel",
  "No players match.": "No hay jugadores que coincidan.",
  "No deaths recorded yet.": "Aún no hay muertes registradas.",
- "Online levels combined": "Niveles en línea sumados",
  "Average online level": "Nivel promedio en línea",
  "Deaths, 24h": "Muertes, 24h",
  "PvP deaths, 24h": "Muertes PvP, 24h",
@@ -261,7 +261,6 @@ function renderSummary() {
   const tracked = all.filter(p => p.net !== null);
   const cards = {
     'Online': `${on.length} / ${all.length}`,
-    'Online levels combined': fmt(levels),
     'Average online level': on.length ? fmt(Math.round(levels / on.length)) : '—',
     'Deaths, 24h': since(1).length,
     'PvP deaths, 24h': since(1).filter(d => d.pvp).length,
@@ -281,7 +280,7 @@ function renderActivity() {
   items('compare', Object.keys(state.guilds).map(name => {
     const all = Object.values(state.players).filter(p => p.guild === name), on = all.filter(p => p.online);
     const levels = fmt(on.reduce((s, p) => s + p.level, 0));
-    return el('li', pick(`${name}: ${on.length} online of ${all.length} · ${levels} combined levels`, `${name}: ${on.length} en línea de ${all.length} · ${levels} niveles sumados`));
+    return el('li', pick(`${name}: ${on.length} online of ${all.length}`, `${name}: ${on.length} en línea de ${all.length}`));
   }), 'No guilds tracked.');
 
   const byLocal = {};
@@ -434,7 +433,7 @@ function render() {
   const vocs = [...new Set(members().map(p => voc(p.vocation)))].sort(), chosen = $('vocfilter').value;
   $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
-  $('title').textContent = `${$('guild').value} · ${t('War Tracker')}`;
+  $('title').textContent = t('Depot Sitter');
   renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
 }
 
