@@ -535,6 +535,7 @@ function showPlayer() {
 }
 addEventListener('hashchange', () => playerName() ? showPlayer() : showTab('players'));
 
+const openReasons = new Set();
 function renderWatch() {
   const missing = state.missingGuilds ?? [];
   $('huntwarn').textContent = missing.length ? pick(`Guild not found: ${missing.join(', ')}. Check "protect" in config.json.`,
@@ -560,19 +561,23 @@ function renderWatch() {
   };
   const entry = h => {
     const info = infoOf(h);
-    const li = el('li'), who = el('div');
+    // Only the name line shows until it is opened; open ones stay open across refreshes.
+    const li = el('li'), box = el('details'), who = el('summary');
+    box.open = openReasons.has(h.name);
+    box.ontoggle = () => box.open ? openReasons.add(h.name) : openReasons.delete(h.name);
     who.append(charLink(h.name), ` · ${t('Level')} ${info.level} · ${info.vocation ?? '—'}`);
     const kills = Object.values(h.kills).sort((a, b) => b.at - a.at);
-    li.append(who, ...kills.slice(0, 10).map(k => el('div', pick(
+    box.append(who, ...kills.slice(0, 10).map(k => el('div', pick(
       `${k.assist ? 'Helped kill' : 'Killed'} ${k.victim} (level ${k.level}) on ${when(k.at)}`,
       `${k.assist ? 'Ayudó a matar a' : 'Mató a'} ${k.victim} (nivel ${k.level}) el ${when(k.at)}`), 'muted small')));
-    if (kills.length > 10) li.append(el('div', pick(`and ${kills.length - 10} earlier`, `y ${kills.length - 10} anteriores`), 'muted small'));
+    if (kills.length > 10) box.append(el('div', pick(`and ${kills.length - 10} earlier`, `y ${kills.length - 10} anteriores`), 'muted small'));
+    li.append(box);
     return li;
   };
   items('hunted', listed.filter(killed).map(entry), 'Nobody on the hunted list yet.');
   // Those who mostly hit Gobierno go to the bottom.
   items('possible', listed.filter(h => !killed(h)).sort((a, b) => friendly(a) - friendly(b))
-    .map(h => { const li = entry(h); li.children[0].after(verdict(h)); return li; }), 'No possible enemies yet.');
+    .map(h => { const li = entry(h); li.querySelector('summary').after(verdict(h)); return li; }), 'No possible enemies yet.');
 
   items('watchlist', Object.entries(watch).map(([name, note]) => {
     const p = state.players[name.toLowerCase()];

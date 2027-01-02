@@ -65,3 +65,6 @@ tr:hover td { background:#262220; }
 .timeline .bar { position:relative; height:12px; background:var(--raised); border-radius:3px; overflow:hidden; }
 .timeline .bar span { position:absolute; top:0; bottom:0; background:var(--accent); }
 footer { margin-top:20px; text-align:center; }
+#hunted li, #possible li { padding:4px; }
+#hunted summary, #possible summary { cursor:pointer; }
+#hunted details[open] summary, #possible details[open] summary { margin-bottom:4px; }
