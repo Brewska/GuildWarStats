@@ -18,7 +18,7 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
- "Depot Sitter": "Sentado en el depot",
+ "Gobierno Depot Sitters": "Gobierno: sentados en el depot",
  "Experience taken highscores": "Tabla de experiencia quitada",
  "No player kills on record.": "No hay muertes por jugadores registradas.",
  "Kill highscores": "Tabla de muertes causadas",
@@ -372,7 +372,7 @@ function renderWar() {
   const scores = new Map(), taken = new Map();
   // Tibia does not publish XP lost on death, so estimate it from the victim's level.
   // A promotion cuts the loss by 30% and each blessing by a further 8%.
-  const blessings = Math.min(7, Math.max(0, state.blessings ?? 5));
+  const blessings = Math.min(7, Math.max(0, state.blessings ?? 7));
   const xpLost = L => Math.round((L < 24 ? 0.1 * 50 / 3 * (L ** 3 - 6 * L ** 2 + 17 * L - 12)
     : (L + 50) / 100 * 50 * (L ** 2 - 5 * L + 8)) * (0.7 - 0.08 * blessings));
   for (const d of Object.values(state.deaths)) {
@@ -433,7 +433,7 @@ function render() {
   const vocs = [...new Set(members().map(p => voc(p.vocation)))].sort(), chosen = $('vocfilter').value;
   $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
-  $('title').textContent = t('Depot Sitter');
+  $('title').textContent = t('Gobierno Depot Sitters');
   renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
 }
 

@@ -208,7 +208,7 @@ state.events = state.events.slice(0, 1000);
 state.changes = state.changes.slice(0, 500);
 state.updated = now;
 state.team = config.team;
-state.blessings = config.blessings ?? 5;
+state.blessings = config.blessings ?? 7;
 await mkdir('data', { recursive: true });
 await writeFile('data/state.tmp', JSON.stringify(state));
 await rename('data/state.tmp', 'data/state.json');
