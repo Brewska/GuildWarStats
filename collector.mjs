@@ -2,9 +2,10 @@
 // Run with: node collector.mjs   (Node 20 or newer, no packages needed)
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 
-const API = process.env.TIBIA_API || 'https://api.tibiadata.com/v4';
+const API = process.env.TIBIA_API || 'https://api.tibiadata.com/v5';
 const PAUSE = Number(process.env.PAUSE_MS ?? 600);
-const DEATH_BATCH = 150;            // character pages checked per run
+const DEATH_BATCH = 300;            // most death lists per guild group per run
+const AT_ONCE = 3;                  // pages read at the same time; lower it if TibiaData refuses requests
 const MAX_GAP = 45 * 60e3;          // longer gaps are not counted as online time
 const DAY = 86400e3;
 // The workflow is cancelled at 14 minutes and a cancelled run saves nothing, so
@@ -30,6 +31,14 @@ async function get(path, tries = 3) {
       await sleep(PAUSE * 5 * i);
     }
   }
+}
+
+// Works through a list a few items at a time until it ends or the time slot does.
+async function inParallel(list, minutes, work) {
+  let next = 0;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (next < list.length && !outOfTime(minutes)) await work(list[next++]);
+  }));
 }
 
 async function load(file, fallback) {
@@ -67,6 +76,36 @@ try {
   if (slim(creature) && slim(boss)) state.boosted = { creature: slim(creature), boss: slim(boss) };
 } catch (e) {
   console.warn(`Boosted creature and boss not updated: ${e.message}`);
+}
+
+// Rare bosses, from the world's kill statistics. Tibia only says how many died in the last
+// day and week, so the history builds up from the first run. Edit "bosses" in config.json
+// to change the list.
+const BOSSES = config.bosses ?? ['Ferumbras', 'Ghazbaran', 'Morgaroth', 'Orshabaal', "Gaz'haragoth", 'The Pale Count',
+  'Zushuka', 'Fleabringer', 'General Murius', 'Arachir the Ancient One', 'Barbaria', 'Dharalion', 'Diblis the Fair',
+  'Dreadmaw', 'Fernfang', 'Grorlam', 'Man in the Cave', 'Midnight Panther', 'Rotworm Queen', 'Sir Valorcrest',
+  'The Old Widow', 'The Welter', 'Tyrn', 'White Pale', 'Yeti', 'Zarabustor', 'Zevelon Duskbringer'];
+// Server save is 10:00 German time. The statistics are left alone for two hours after it,
+// in case they have not rolled over yet.
+const german = (t, opts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', ...opts }).format(t);
+const germanHour = Number(german(now, { hour: '2-digit', hourCycle: 'h23' }));
+if (germanHour < 10 || germanHour >= 12) {
+  try {
+    const entries = (await get(`killstatistics/${encodeURIComponent(config.world)}`, 2)).killstatistics?.entries;
+    if (!entries?.length) throw new Error('No entries');
+    const byRace = new Map(entries.map(e => [lower(e.race), e]));
+    const yesterday = german(now - 10 * 3600e3 - DAY, { year: 'numeric', month: '2-digit', day: '2-digit' });
+    const old = state.bosses ?? {};
+    state.bosses = {};
+    for (const name of BOSSES) {
+      const e = byRace.get(lower(name));
+      const seen = old[name]?.seen ?? [];
+      if (e && (e.last_day_killed > 0 || e.last_day_players_killed > 0) && !seen.includes(yesterday)) seen.push(yesterday);
+      state.bosses[name] = { seen: seen.slice(-30), week: Boolean(e && (e.last_week_killed > 0 || e.last_week_players_killed > 0)) };
+    }
+  } catch (e) {
+    console.warn(`Boss statistics not updated: ${e.message}`);
+  }
 }
 
 // 1. Rosters and who is online. If this fails the run stops and nothing changes.
@@ -170,8 +209,7 @@ const queue = [...current].map(k => state.players[k])
 const active = queue.filter(p => p.online).sort((a, b) => a.deathsChecked - b.deathsChecked).slice(0, DEATH_BATCH * 2 / 3);
 const rest = queue.filter(p => !active.includes(p)).sort((a, b) => a.deathsChecked - b.deathsChecked);
 let failed = 0;
-for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
-  if (outOfTime(5)) break;
+await inParallel([...active, ...rest].slice(0, DEATH_BATCH), 5, async p => {
   try {
     const c = (await get(`character/${encodeURIComponent(p.name)}`, 2)).character;
     if (!c?.character?.name) throw new Error('No character in response');
@@ -193,7 +231,7 @@ for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
     p.deathsChecked = now;
   } catch { failed++; }
   await sleep(PAUSE);
-}
+});
 if (failed) console.warn(`${failed} character pages could not be read; they will be retried`);
 
 // Protected guilds. Only their killers are published, not their roster or online times.
@@ -210,8 +248,7 @@ for (const guild of config.protect) {
   }
 }
 const due = [...guarded].sort((a, b) => (state.guarded[a[0]] ?? 0) - (state.guarded[b[0]] ?? 0)).slice(0, DEATH_BATCH);
-for (const [key, name] of due) {
-  if (outOfTime(8)) break;
+await inParallel(due, 8, async ([key, name]) => {
   state.guarded[key] = now;
   try {
     const c = (await get(`character/${encodeURIComponent(name)}`, 2)).character;
@@ -230,7 +267,7 @@ for (const [key, name] of due) {
     }
   } catch { /* try again next run */ }
   await sleep(PAUSE);
-}
+});
 for (const key of guarded.keys()) delete state.hunted[key];  // joined a protected guild
 state.missingGuilds = missing;
 
@@ -245,16 +282,14 @@ for (const d of Object.values(state.deaths)) {
     if (!current.has(lower(n)) && !(now - state.outsiders[lower(n)]?.checked < 7 * DAY)) unknown.add(n);
   }
 }
-for (const name of [...unknown].slice(0, 25)) {
-  if (outOfTime(9)) break;
+await inParallel([...unknown].slice(0, 75), 9, async name => {
   try {
     const info = (await get(`character/${encodeURIComponent(name)}`, 1)).character?.character;
     state.outsiders[lower(name)] = { name, level: info?.level || null, vocation: info?.vocation || null,
       guild: info?.guild?.name || null, checked: now };
   } catch { /* try again next run */ }
   await sleep(PAUSE);
-}
-
+});
 state.events = state.events.slice(0, 1000);
 state.changes = state.changes.slice(0, 500);
 state.updated = now;

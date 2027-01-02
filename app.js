@@ -18,6 +18,16 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Kills on our world, from Tibia's kill statistics. History builds up from the day tracking starts. A boss that spawns and is not killed does not show.": "Muertes en nuestro mundo, según las estadísticas de Tibia. El historial se acumula desde que empieza el registro. Un jefe que aparece y no muere no se muestra.",
+ "No boss statistics yet.": "Todavía no hay estadísticas de jefes.",
+ "Boss": "Jefe",
+ "Not seen yet": "Aún no visto",
+ "In the last 7 days": "En los últimos 7 días",
+ "Average days between kills": "Días promedio entre muertes",
+ "Days ago": "Hace (días)",
+ "Last killed": "Última muerte",
+ "Rare boss checker": "Rastreador de jefes raros",
+ "Bosses": "Jefes",
  "Mostly hits Gobierno, probably not an enemy": "Ataca sobre todo a Gobierno, probablemente no es enemigo",
  "Possible enemies": "Posibles enemigos",
  "Players in no guild who have only assisted in killing an Inferno member.": "Jugadores sin guild que solo han ayudado a matar a un miembro de Inferno.",
@@ -299,7 +309,7 @@ function renderActivity() {
   const max = Math.max(1, ...Object.values(byLocal));
   $('heat').replaceChildren(...Array.from({ length: 24 }, (_, i) => {
     const v = byLocal[i], cell = el('span', `${i}h`);
-    cell.style.background = v == null ? '#2d3a4f' : `rgba(55,210,150,${0.1 + 0.6 * v / max})`;
+    cell.style.background = v == null ? '#221f1c' : `rgba(233,118,61,${0.1 + 0.6 * v / max})`;
     cell.title = v == null ? t('No samples') : `${v.toFixed(1)} ${pick('online on average', 'en línea en promedio')}`;
     return cell;
   }));
@@ -427,6 +437,22 @@ function renderWar() {
     'No changes observed yet.');
 }
 
+function renderBosses() {
+  const serverDay = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() - 10 * 3600e3));
+  const rows = Object.entries(state.bosses ?? {}).map(([name, b]) => {
+    const days = b.seen.map(d => Date.parse(d)), last = days.at(-1);
+    const ago = last ? Math.round((serverDay - last) / DAY) : null;
+    // An average needs a few kills to mean anything.
+    const every = days.length >= 3 ? Math.round((last - days[0]) / DAY / (days.length - 1)) : null;
+    return { name, b, last, ago, every };
+  }).sort((a, b) => (a.ago ?? (a.b.week ? 7.5 : 1e9)) - (b.ago ?? (b.b.week ? 7.5 : 1e9)) || a.name.localeCompare(b.name));
+  table('bosstable', ['Boss', 'Last killed', 'Days ago', 'Average days between kills'],
+    rows.map(r => [r.name,
+      r.last ? new Date(r.last).toLocaleDateString(locale(), { timeZone: 'UTC' }) : t(r.b.week ? 'In the last 7 days' : 'Not seen yet'),
+      r.ago ?? '—', r.every ?? '—']),
+    'No boss statistics yet.');
+}
+
 function renderWatch() {
   const missing = state.missingGuilds ?? [];
   $('huntwarn').textContent = missing.length ? pick(`Guild not found: ${missing.join(', ')}. Check "protect" in config.json.`,
@@ -481,7 +507,7 @@ function render() {
   $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
   $('title').textContent = t('Gobierno Depot Sitters');
-  renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch();
+  renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch(); renderBosses();
 }
 
 function beep() {
@@ -516,12 +542,16 @@ async function refresh() {
 }
 
 function showTab(name) {
-  for (const b of $('tabs').children) {
+  for (const b of $('tabs').querySelectorAll('[data-tab]')) {
     b.setAttribute('aria-selected', b.dataset.tab === name);
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
   }
 }
-$('tabs').onclick = e => e.target.dataset.tab && showTab(e.target.dataset.tab);
+$('tabs').onclick = e => {
+  if (!e.target.dataset.tab) return;
+  showTab(e.target.dataset.tab);
+  document.querySelector('main').scrollIntoView({ behavior: 'smooth' });  // the tabs sit far above the content
+};
 $('q').oninput = $('filter').onchange = $('vocfilter').onchange = () => state && renderRows();
 $('deathfilter').onchange = () => state && renderDeaths();
 $('guild').onchange = () => { store('war-guild', $('guild').value); render(); };
