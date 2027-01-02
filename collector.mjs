@@ -236,14 +236,14 @@ state.missingGuilds = missing;
 
 // 4. Level and guild of outside killers, a few per run, refreshed weekly.
 const unknown = new Set();
+for (const h of Object.values(state.hunted)) {
+  if (!current.has(lower(h.name)) && !(now - state.outsiders[lower(h.name)]?.checked < DAY)) unknown.add(h.name);
+}
 for (const d of Object.values(state.deaths)) {
   if (now - d.at > 30 * DAY || !d.guild) continue;
   for (const n of [...(d.killers ?? []), ...(d.assists ?? [])]) {
     if (!current.has(lower(n)) && !(now - state.outsiders[lower(n)]?.checked < 7 * DAY)) unknown.add(n);
   }
-}
-for (const h of Object.values(state.hunted)) {
-  if (!current.has(lower(h.name)) && !(now - state.outsiders[lower(h.name)]?.checked < 7 * DAY)) unknown.add(h.name);
 }
 for (const name of [...unknown].slice(0, 25)) {
   if (outOfTime(9)) break;

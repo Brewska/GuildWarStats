@@ -19,9 +19,9 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
  "Possible enemies": "Posibles enemigos",
- "Have only assisted in killing an Inferno member, never made the kill.": "Solo han ayudado a matar a un miembro de Inferno, nunca lo han matado.",
+ "Players in no guild who have only assisted in killing an Inferno member.": "Jugadores sin guild que solo han ayudado a matar a un miembro de Inferno.",
  "No possible enemies yet.": "Todavía no hay posibles enemigos.",
- "Added automatically: players who killed an Inferno member.": "Se añaden solos: jugadores que mataron a un miembro de Inferno.",
+ "Added automatically: players in no guild who killed an Inferno member.": "Se añaden solos: jugadores sin guild que mataron a un miembro de Inferno.",
  "Nobody on the hunted list yet.": "Todavía no hay nadie en la lista de caza.",
  "No guild": "Sin guild",
  "My notes": "Mis notas",
@@ -431,12 +431,15 @@ function renderWatch() {
   $('huntwarn').textContent = missing.length ? pick(`Guild not found: ${missing.join(', ')}. Check "protect" in config.json.`,
     `Guild no encontrada: ${missing.join(', ')}. Revisa "protect" en config.json.`) : '';
   const latest = h => Math.max(...Object.values(h.kills).map(k => k.at));
-  const listed = Object.values(state.hunted ?? {}).sort((a, b) => latest(b) - latest(a));
+  // Looking for alts: only players confirmed to be in no guild at all.
+  const infoOf = h => { const k = h.name.toLowerCase(); return state.players[k]?.guild ? state.players[k] : state.outsiders?.[k]; };
+  const guildless = h => { const i = infoOf(h); return Boolean(i?.level) && !i.guild; };
+  const listed = Object.values(state.hunted ?? {}).filter(guildless).sort((a, b) => latest(b) - latest(a));
   const killed = h => Object.values(h.kills).some(k => !k.assist);
   const entry = h => {
-    const key = h.name.toLowerCase(), info = state.players[key] ?? state.outsiders?.[key];
+    const info = infoOf(h);
     const li = el('li'), who = el('div');
-    who.append(charLink(h.name), info ? ` · ${t('Level')} ${info.level ?? '—'} · ${info.guild ?? t('No guild')}` : '');
+    who.append(charLink(h.name), ` · ${t('Level')} ${info.level} · ${info.vocation ?? '—'}`);
     const kills = Object.values(h.kills).sort((a, b) => b.at - a.at);
     li.append(who, ...kills.slice(0, 10).map(k => el('div', pick(
       `${k.assist ? 'Helped kill' : 'Killed'} ${k.victim} (level ${k.level}) on ${when(k.at)}`,
