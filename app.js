@@ -18,6 +18,7 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Mostly hits Gobierno, probably not an enemy": "Ataca sobre todo a Gobierno, probablemente no es enemigo",
  "Possible enemies": "Posibles enemigos",
  "Players in no guild who have only assisted in killing an Inferno member.": "Jugadores sin guild que solo han ayudado a matar a un miembro de Inferno.",
  "No possible enemies yet.": "Todavía no hay posibles enemigos.",
@@ -436,6 +437,19 @@ function renderWatch() {
   const guildless = h => { const i = infoOf(h); return Boolean(i?.level) && !i.guild; };
   const listed = Object.values(state.hunted ?? {}).filter(guildless).sort((a, b) => latest(b) - latest(a));
   const killed = h => Object.values(h.kills).some(k => !k.assist);
+  // How often each one also helped kill the enemy guild, from the enemy's death lists.
+  const onEnemy = new Map();
+  for (const d of Object.values(state.deaths)) {
+    if (!state.guilds[d.guild]?.enemy) continue;
+    for (const n of new Set([...(d.killers ?? []), ...(d.assists ?? [])].map(x => x.toLowerCase()))) onEnemy.set(n, (onEnemy.get(n) ?? 0) + 1);
+  }
+  const theirs = h => onEnemy.get(h.name.toLowerCase()) ?? 0;
+  const friendly = h => theirs(h) > Object.keys(h.kills).length;
+  const verdict = h => {
+    const ours = Object.keys(h.kills).length, n = theirs(h);
+    return el('div', pick(`Deaths they took part in: ${ours} Inferno, ${n} Gobierno`, `Muertes en las que participó: ${ours} de Inferno, ${n} de Gobierno`)
+      + (friendly(h) ? ' · ' + t('Mostly hits Gobierno, probably not an enemy') : ''), friendly(h) ? 'up' : n < ours ? 'down' : 'off');
+  };
   const entry = h => {
     const info = infoOf(h);
     const li = el('li'), who = el('div');
@@ -448,7 +462,9 @@ function renderWatch() {
     return li;
   };
   items('hunted', listed.filter(killed).map(entry), 'Nobody on the hunted list yet.');
-  items('possible', listed.filter(h => !killed(h)).map(entry), 'No possible enemies yet.');
+  // Those who mostly hit Gobierno go to the bottom.
+  items('possible', listed.filter(h => !killed(h)).sort((a, b) => friendly(a) - friendly(b))
+    .map(h => { const li = entry(h); li.children[0].after(verdict(h)); return li; }), 'No possible enemies yet.');
 
   items('watchlist', Object.entries(watch).map(([name, note]) => {
     const p = state.players[name.toLowerCase()];
