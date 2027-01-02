@@ -34,6 +34,7 @@ async function load(file, fallback) {
 
 const config = await load('config.json');
 config.enemies ??= [];
+config.team ??= [];
 const state = await load('data/state.json', {
   started: Date.now(), updated: null, xpChecked: 0,
   guilds: {}, players: {}, deaths: {}, events: [], hours: {}, days: {},
@@ -189,7 +190,7 @@ if (failed) console.warn(`${failed} character pages could not be read; they will
 // 4. Level and guild of outside killers, a few per run, refreshed weekly.
 const unknown = new Set();
 for (const d of Object.values(state.deaths)) {
-  if (now - d.at > 30 * DAY || !d.guild || isEnemy(d.guild)) continue;
+  if (now - d.at > 30 * DAY || !d.guild) continue;
   for (const n of [...(d.killers ?? []), ...(d.assists ?? [])]) {
     if (!current.has(lower(n)) && !(now - state.outsiders[lower(n)]?.checked < 7 * DAY)) unknown.add(n);
   }
@@ -206,6 +207,8 @@ for (const name of [...unknown].slice(0, 25)) {
 state.events = state.events.slice(0, 1000);
 state.changes = state.changes.slice(0, 500);
 state.updated = now;
+state.team = config.team;
+state.blessings = config.blessings ?? 5;
 await mkdir('data', { recursive: true });
 await writeFile('data/state.tmp', JSON.stringify(state));
 await rename('data/state.tmp', 'data/state.json');

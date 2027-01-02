@@ -18,6 +18,12 @@ const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Experience taken highscores": "Tabla de experiencia quitada",
+ "No player kills on record.": "No hay muertes por jugadores registradas.",
+ "Kill highscores": "Tabla de muertes causadas",
+ "7 days": "7 días",
+ "30 days": "30 días",
+ "All tracked": "Total registrado",
  "Boosted creature": "Criatura potenciada",
  "Boosted boss": "Jefe potenciado",
  "Rashid is in": "Rashid está en",
@@ -359,6 +365,45 @@ function renderWar() {
   const guildOf = n => state.players[n.toLowerCase()]?.guild ?? outsider(n)?.guild ?? '—';
   const levelOf = n => state.players[n.toLowerCase()]?.level ?? outsider(n)?.level ?? '—';
   const attackers = count(ours.flatMap(involved).filter(n => sideOf(n) !== 'us'));
+
+  // Highscore: who took part in the most deaths of the enemy guilds.
+  const enemies = Object.keys(state.guilds).filter(g => state.guilds[g].enemy);
+  const targets = enemies.length ? enemies : Object.keys(state.guilds);
+  const team = new Set((state.team ?? []).map(n => n.toLowerCase()));
+  const scores = new Map(), taken = new Map();
+  // Tibia does not publish XP lost on death, so estimate it from the victim's level.
+  // A promotion cuts the loss by 30% and each blessing by a further 8%.
+  const blessings = Math.min(7, Math.max(0, state.blessings ?? 5));
+  const xpLost = L => Math.round((L < 24 ? 0.1 * 50 / 3 * (L ** 3 - 6 * L ** 2 + 17 * L - 12)
+    : (L + 50) / 100 * 50 * (L ** 2 - 5 * L + 8)) * (0.7 - 0.08 * blessings));
+  for (const d of Object.values(state.deaths)) {
+    if (!targets.includes(d.guild)) continue;
+    // The loss is split between every non-enemy player in the kill.
+    const share = d.level ? xpLost(d.level) / involved(d).filter(n => !targets.includes(state.players[n.toLowerCase()]?.guild)).length : 0;
+    for (const n of involved(d)) {
+      if (targets.includes(state.players[n.toLowerCase()]?.guild) || (team.size && !team.has(n.toLowerCase()))) continue;
+      const s = scores.get(n) ?? { week: 0, month: 0, all: 0 };
+      const age = Date.now() - d.at;
+      s.all++; if (age < 30 * DAY) s.month++; if (age < 7 * DAY) s.week++;
+      scores.set(n, s);
+      const x = taken.get(n) ?? { week: 0, month: 0, all: 0 };
+      x.all += share; if (age < 30 * DAY) x.month += share; if (age < 7 * DAY) x.week += share;
+      taken.set(n, x);
+    }
+  }
+  $('scorenote').textContent = pick(`Kills and assists on ${targets.join(', ')} members${team.size ? ', your team only' : ''}.`,
+    `Muertes y asistencias contra miembros de ${targets.join(', ')}${team.size ? ', solo tu equipo' : ''}.`);
+  table('highscore', ['#', 'Character', 'Level', 'Guild', '7 days', '30 days', 'All tracked'],
+    [...scores].sort((a, b) => b[1].month - a[1].month || b[1].all - a[1].all || a[0].localeCompare(b[0])).slice(0, 50)
+      .map(([n, s], i) => [['🥇', '🥈', '🥉'][i] ?? i + 1, charLink(n), levelOf(n), guildOf(n), s.week, s.month, s.all]),
+    'No player kills on record.');
+
+  $('xpnote').textContent = pick(`Estimated XP that ${targets.join(', ')} members lost, assuming each was promoted with ${blessings} blessings. A shared kill splits the XP between the players in it.`,
+    `XP estimada que perdieron los miembros de ${targets.join(', ')}, suponiendo promoción y ${blessings} bendiciones. Si varios participan en una muerte, la XP se divide entre ellos.`);
+  table('xpscore', ['#', 'Character', 'Level', 'Guild', '7 days', '30 days', 'All tracked'],
+    [...taken].sort((a, b) => b[1].month - a[1].month || b[1].all - a[1].all || a[0].localeCompare(b[0])).slice(0, 50)
+      .map(([n, s], i) => [['🥇', '🥈', '🥉'][i] ?? i + 1, charLink(n), levelOf(n), guildOf(n), ...[s.week, s.month, s.all].map(v => fmt(Math.round(v)))]),
+    'No player kills on record.');
 
   table('victims', ['Character', 'Level', 'Guild', 'Deaths', 'PvP'],
     ranked(count(theirs.map(d => d.name))).map(([n, c]) => [charLink(n), levelOf(n), guildOf(n), c, theirs.filter(d => d.name === n && d.pvp).length]),
