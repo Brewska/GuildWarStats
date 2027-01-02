@@ -146,6 +146,15 @@ for (const g of rosters) {
       if (is) p.logins = (p.logins ?? 0) + 1;
     }
     if (is) { p.hours ??= {}; const h = new Date(now).getUTCHours(); p.hours[h] = (p.hours[h] ?? 0) + 1; }
+    // 30 days of sessions as [first seen, last seen] in minutes, and every level change.
+    p.sessions ??= [];
+    if (is) {
+      const minute = Math.round(now / 60e3), last = p.sessions.at(-1);
+      if (continuous && p.online && last) last[1] = minute; else p.sessions.push([minute, minute]);
+    }
+    p.sessions = p.sessions.filter(s => s[1] > (now - 30 * DAY) / 60e3);
+    p.levelLog ??= [];
+    if (p.levelLog.at(-1)?.[1] !== m.level) p.levelLog = [...p.levelLog, [now, m.level]].slice(-100);
     p.session = is ? (continuous && p.online ? p.session : now) : null;
     if (p.level > m.level) event('level-loss', m.name, g.name, { levels: p.level - m.level });
     Object.assign(p, { name: m.name, guild: g.name, level: m.level, vocation: m.vocation, rank: m.rank, online: is });

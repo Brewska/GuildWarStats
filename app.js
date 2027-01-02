@@ -9,15 +9,32 @@ const when = time => new Date(time).toLocaleString(locale());
 const voc = v => (v || 'None').replace(/^(Elite|Royal|Master|Elder|Exalted) /, '');
 const charLink = name => {
   const a = el('a', name);
-  a.href = 'https://www.tibia.com/community/?subtopic=characters&name=' + encodeURIComponent(name);
-  a.target = '_blank'; a.rel = 'noopener';
+  // Tracked guild members open their player page; anyone else goes to tibia.com.
+  if (state?.players[name.toLowerCase()]?.guild) a.href = '#player=' + encodeURIComponent(name);
+  else { a.href = tibiaPage(name); a.target = '_blank'; a.rel = 'noopener'; }
   return a;
 };
+const tibiaPage = name => 'https://www.tibia.com/community/?subtopic=characters&name=' + encodeURIComponent(name);
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked */ } };
 
 // Spanish text, keyed by the English. Anything missing stays in English.
 const ES = {
+ "Unofficial fan site, not affiliated with CipSoft. Tibia is made by CipSoft, and Tibia content is copyrighted by CipSoft GmbH.": "Sitio de fans no oficial, sin relación con CipSoft. Tibia es un juego de CipSoft y el contenido de Tibia tiene derechos de autor de CipSoft GmbH.",
+ "XP is only known for the top 1000, and its days follow UTC.": "La XP solo se conoce para el top 1000, y sus días son en UTC.",
+ "Per day": "Por día",
+ "No level changes recorded yet.": "Todavía no hay cambios de nivel.",
+ "Level changes": "Cambios de nivel",
+ "No sessions recorded yet.": "Todavía no hay sesiones registradas.",
+ "Midnight to midnight in your time. Accurate to about 15 minutes.": "De medianoche a medianoche en tu hora. Precisión de unos 15 minutos.",
+ "Recent sessions": "Sesiones recientes",
+ "Last 30 days online": "Últimos 30 días en línea",
+ "XP change": "Cambio de XP",
+ "Date": "Fecha",
+ "Level lost": "Perdió nivel",
+ "Level up": "Subió de nivel",
+ "Open on tibia.com": "Abrir en tibia.com",
+ "No data for this character.": "No hay datos de este personaje.",
  "Kills on our world, from Tibia's kill statistics. History builds up from the day tracking starts. A boss that spawns and is not killed does not show.": "Muertes en nuestro mundo, según las estadísticas de Tibia. El historial se acumula desde que empieza el registro. Un jefe que aparece y no muere no se muestra.",
  "No boss statistics yet.": "Todavía no hay estadísticas de jefes.",
  "Boss": "Jefe",
@@ -453,6 +470,71 @@ function renderBosses() {
     'No boss statistics yet.');
 }
 
+const playerName = () => location.hash.startsWith('#player=') ? decodeURIComponent(location.hash.slice(8)).toLowerCase() : '';
+function renderPlayer() {
+  const p = state.players[playerName()], box = $('player');
+  if (!p) { box.replaceChildren(el('p', t('No data for this character.'), 'muted')); return; }
+  const ext = el('a', t('Open on tibia.com'));
+  ext.href = tibiaPage(p.name); ext.target = '_blank'; ext.rel = 'noopener';
+  const sessions = (p.sessions ?? []).map(([a, b]) => [a * 60e3, b * 60e3]);
+  // A session seen by only one check lasted less than about 15 minutes.
+  const length = ([a, b]) => b > a ? hm((b - a) / 1000) : '<15m';
+
+  const rows = [], timeline = el('div', '', 'timeline');
+  for (let i = 0; i < 30; i++) {
+    const day = new Date(); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - i);
+    const next = new Date(day); next.setDate(next.getDate() + 1);
+    const start = day.getTime(), end = next.getTime();
+    const bar = el('div', '', 'bar');
+    let seconds = 0;
+    for (const [a, b] of sessions) {
+      const from = Math.max(a, start), to = Math.min(Math.max(b, a + 5 * 60e3), end);
+      if (to <= from) continue;
+      seconds += Math.max(0, Math.min(b, end) - from) / 1000;
+      const seg = el('span');
+      seg.style.left = `${(from - start) / (end - start) * 100}%`;
+      seg.style.width = `${(to - from) / (end - start) * 100}%`;
+      seg.title = `${when(a)} – ${when(b)}`;
+      bar.append(seg);
+    }
+    const line = el('div', '', 'day');
+    line.append(el('small', day.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })), bar, el('small', seconds ? hm(seconds) : '—'));
+    timeline.append(line);
+    // XP is stored per UTC day; a change needs the day before as well.
+    const utc = Math.floor(Date.now() / DAY) - i, xp = p.history?.[utc], before = p.history?.[utc - 1];
+    rows.push([day.toLocaleDateString(locale()), seconds ? hm(seconds) : '—',
+      xp != null && before != null ? el('span', signed(xp - before), tone(xp - before)) : '—']);
+  }
+
+  const levels = (p.levelLog ?? []).slice(1).map((x, i) => {
+    const change = x[1] - p.levelLog[i][1];
+    return el('li', `${when(x[0])} · ${t(change > 0 ? 'Level up' : 'Level lost')} ${p.levelLog[i][1]} → ${x[1]}`, change > 0 ? 'up' : 'down');
+  }).reverse();
+  const recent = sessions.slice(-20).reverse().map(s => el('li', `${when(s[0])} – ${when(s[1])} · ${length(s)}`));
+  const list = (items_, empty) => { const ul = el('ul', '', 'list'); ul.append(...(items_.length ? items_ : [el('li', t(empty), 'muted')])); return ul; };
+
+  const table_ = el('table'), head = el('tr');
+  head.append(...['Date', 'Time online', 'XP change'].map(h => el('th', t(h))));
+  table_.append(head, ...rows.map(r => { const tr = el('tr'); tr.append(...r.map(c => { const td = el('td'); td.append(c); return td; })); return tr; }));
+  const scroll = el('div', '', 'scroll'); scroll.append(table_);
+
+  const info = el('p', `${t('Level')} ${p.level} · ${p.vocation} · ${p.guild ?? t('No guild')} · ${t(p.online ? 'Online' : 'Offline')} · `, 'muted');
+  info.append(ext);
+  box.replaceChildren(el('h2', p.name), info,
+    el('h2', t('Last 30 days online')), el('p', t('Midnight to midnight in your time. Accurate to about 15 minutes.'), 'muted small'), timeline,
+    el('h2', t('Recent sessions')), list(recent, 'No sessions recorded yet.'),
+    el('h2', t('Level changes')), list(levels, 'No level changes recorded yet.'),
+    el('h2', t('Per day')), el('p', t('XP is only known for the top 1000, and its days follow UTC.'), 'muted small'), scroll);
+}
+function showPlayer() {
+  if (!playerName() || !state) return;
+  showTab('players');
+  $('players').hidden = true; $('player').hidden = false;
+  renderPlayer();
+  document.querySelector('main').scrollIntoView();
+}
+addEventListener('hashchange', () => playerName() ? showPlayer() : showTab('players'));
+
 function renderWatch() {
   const missing = state.missingGuilds ?? [];
   $('huntwarn').textContent = missing.length ? pick(`Guild not found: ${missing.join(', ')}. Check "protect" in config.json.`,
@@ -502,12 +584,15 @@ function renderWatch() {
   }), 'Nobody on the watchlist.');
 }
 
+let linkedPlayerShown = false;
 function render() {
   const vocs = [...new Set(members().map(p => voc(p.vocation)))].sort(), chosen = $('vocfilter').value;
   $('vocfilter').replaceChildren(new Option(t('All vocations'), ''), ...vocs.map(v => new Option(v, v)));
   $('vocfilter').value = vocs.includes(chosen) ? chosen : '';
   $('title').textContent = t('Gobierno Depot Sitters');
   renderToday(); renderSummary(); renderHead(); renderRows(); renderDeaths(); renderEnemies(); renderWar(); renderActivity(); renderWatch(); renderBosses();
+  if (!$('player').hidden) renderPlayer();
+  else if (playerName() && !linkedPlayerShown) { linkedPlayerShown = true; showPlayer(); }
 }
 
 function beep() {
@@ -542,6 +627,7 @@ async function refresh() {
 }
 
 function showTab(name) {
+  $('player').hidden = true;
   for (const b of $('tabs').querySelectorAll('[data-tab]')) {
     b.setAttribute('aria-selected', b.dataset.tab === name);
     $(b.dataset.tab).hidden = b.dataset.tab !== name;
@@ -549,6 +635,7 @@ function showTab(name) {
 }
 $('tabs').onclick = e => {
   if (!e.target.dataset.tab) return;
+  history.replaceState(null, '', location.pathname);
   showTab(e.target.dataset.tab);
   document.querySelector('main').scrollIntoView({ behavior: 'smooth' });  // the tabs sit far above the content
 };

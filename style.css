@@ -61,3 +61,7 @@ tr:hover td { background:#262220; }
 #enemies .scroll, #war .scroll { max-height:360px; }
 #war .cards { margin-top:0; }
 @media (max-width:600px) { header, main { padding:16px; } #today .card { border-left:0; border-top:1px solid var(--line); } #today .card:first-child { border-top:0; } }
+.timeline .day { display:grid; grid-template-columns:52px 1fr 56px; gap:8px; align-items:center; margin:2px 0; color:var(--muted); }
+.timeline .bar { position:relative; height:12px; background:var(--raised); border-radius:3px; overflow:hidden; }
+.timeline .bar span { position:absolute; top:0; bottom:0; background:var(--accent); }
+footer { margin-top:20px; text-align:center; }
