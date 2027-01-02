@@ -1,7 +1,346 @@
 {
   "world": "Westera",
-  "guilds": ["Gobierno"],
-  "enemies": ["Gobierno"],
-  "alertNames": ["Key Enemy One", "Key Enemy Two"],
-  "alertGroupSize": 5
+  "guilds": [],
+  "enemies": [
+    "Gobierno"
+  ],
+  "team": [],
+  "bosses": [
+    "Alptramun",
+    "Anmothra",
+    "Arachir The Ancient One",
+    "Arthom The Hunter",
+    "Ascending Ferumbras",
+    "Bakragore",
+    "Bane Lord",
+    "Barbaria",
+    "Battlemaster Zunzu",
+    "Big Boss Trolliver",
+    "Burster",
+    "Captain Jones",
+    "Chikhaton",
+    "Chizzoron the Distorter",
+    "Countess Sorrow",
+    "Cublarc the Plunderer",
+    "Devovorga",
+    "Dharalion",
+    "Diblis The Fair",
+    "Dracola",
+    "Dreadful Disruptor",
+    "Dreadmaw",
+    "Elvira Hammerthrust",
+    "Feroxa",
+    "Ferumbras",
+    "Flamecaller Zazrak",
+    "Fleabringer",
+    "Foreman Kneebiter",
+    "Furyosa",
+    "Gaz'haragoth",
+    "General Murius",
+    "Ghazbaran",
+    "Goshnar's Megalomania",
+    "Grand Mother Foulscale",
+    "Grandfather Tridian",
+    "Gravelord Oshuran",
+    "Groam",
+    "Grorlam",
+    "Hairman The Huge",
+    "Hatebreeder",
+    "High Templar Cobrass",
+    "Hirintror",
+    "Horestis",
+    "Irahsae",
+    "Izcandar Champion of Summer",
+    "Izcandar Champion of Winter",
+    "Izcandar the Banished",
+    "Jesse the Wicked",
+    "King Chuck",
+    "Lizard Gate Guardian",
+    "Mahatheb",
+    "Malofur Mangrinder",
+    "man in the cave",
+    "Massacre",
+    "Maxxenius",
+    "Morgaroth",
+    "Mornenion",
+    "Morshabaal",
+    "Mr. Punish",
+    "Ocyakao",
+    "Omrafir",
+    "Oodok Witchmaster",
+    "Orshabaal",
+    "Phosphorus",
+    "Phrodomo",
+    "Plagueroot",
+    "Raxias",
+    "Robby the Reckless",
+    "Rotrender",
+    "Rotworm Queen",
+    "Rukor Zad",
+    "Shlorg",
+    "Sir Leopold",
+    "Sir Valorcrest",
+    "Smuggler Baron Silvertoe",
+    "Teneshpar",
+    "The Abomination",
+    "The Big Bad One",
+    "The Blightfather",
+    "The Evil Eye",
+    "The First Dragon",
+    "The Frog Prince",
+    "The Handmaiden",
+    "The Hungerer",
+    "The Imperor",
+    "The Last Lore Keeper",
+    "The Manhunter",
+    "The Mean Masher",
+    "The Mutated Pumpkin",
+    "The Old Whopper",
+    "The Pale Count",
+    "The Percht Queen",
+    "The Plasmother",
+    "The Voice Of Ruin",
+    "The Welter",
+    "Tyrn",
+    "Tzumrah The Dazzler",
+    "Warlord Ruzad",
+    "White Pale",
+    "Willi Wasp",
+    "World Devourer",
+    "Xenia",
+    "Yaga The Crone",
+    "Yakchal",
+    "Zarabustor",
+    "Zevelon Duskbringer",
+    "Zomba",
+    "Zulazza the Corruptor",
+    "Zushuka"
+  ],
+  "bossHistory": {
+    "Alptramun": [
+      "2026-12-29"
+    ],
+    "Anmothra": [
+      "2026-12-07"
+    ],
+    "Arachir The Ancient One": [
+      "2026-12-16"
+    ],
+    "Arthom The Hunter": [
+      "2026-12-23"
+    ],
+    "Ascending Ferumbras": [
+      "2026-12-31"
+    ],
+    "Bakragore": [
+      "2026-12-29"
+    ],
+    "Battlemaster Zunzu": [
+      "2026-12-19"
+    ],
+    "Burster": [
+      "2026-12-20"
+    ],
+    "Captain Jones": [
+      "2026-12-30"
+    ],
+    "Chizzoron the Distorter": [
+      "2026-12-26"
+    ],
+    "Countess Sorrow": [
+      "2026-11-25"
+    ],
+    "Cublarc the Plunderer": [
+      "2026-12-26"
+    ],
+    "Dharalion": [
+      "2026-12-31"
+    ],
+    "Diblis The Fair": [
+      "2026-12-12"
+    ],
+    "Dreadmaw": [
+      "2026-12-17"
+    ],
+    "Feroxa": [
+      "2026-12-13"
+    ],
+    "Flamecaller Zazrak": [
+      "2026-12-15"
+    ],
+    "Fleabringer": [
+      "2026-12-15"
+    ],
+    "Foreman Kneebiter": [
+      "2026-11-28"
+    ],
+    "Gaz'haragoth": [
+      "2026-12-27"
+    ],
+    "General Murius": [
+      "2026-11-11"
+    ],
+    "Goshnar's Megalomania": [
+      "2026-12-31"
+    ],
+    "Grand Mother Foulscale": [
+      "2026-12-28"
+    ],
+    "Groam": [
+      "2026-11-29"
+    ],
+    "Grorlam": [
+      "2026-11-29"
+    ],
+    "Hairman The Huge": [
+      "2026-11-28"
+    ],
+    "Hatebreeder": [
+      "2026-11-08"
+    ],
+    "High Templar Cobrass": [
+      "2026-10-29"
+    ],
+    "Horestis": [
+      "2026-11-17"
+    ],
+    "Irahsae": [
+      "2026-12-07"
+    ],
+    "Izcandar Champion of Summer": [
+      "2026-12-29"
+    ],
+    "Izcandar Champion of Winter": [
+      "2026-12-30"
+    ],
+    "Izcandar the Banished": [
+      "2026-12-30"
+    ],
+    "Lizard Gate Guardian": [
+      "2026-12-27"
+    ],
+    "Mahatheb": [
+      "2026-11-25"
+    ],
+    "Malofur Mangrinder": [
+      "2026-12-31"
+    ],
+    "Massacre": [
+      "2026-11-30"
+    ],
+    "Maxxenius": [
+      "2026-12-28"
+    ],
+    "Morgaroth": [
+      "2026-11-12"
+    ],
+    "Mornenion": [
+      "2026-11-23"
+    ],
+    "Mr. Punish": [
+      "2026-12-18"
+    ],
+    "Ocyakao": [
+      "2026-12-19"
+    ],
+    "Oodok Witchmaster": [
+      "2026-12-24"
+    ],
+    "Phosphorus": [
+      "2026-12-31"
+    ],
+    "Plagueroot": [
+      "2026-12-31"
+    ],
+    "Raxias": [
+      "2026-12-28"
+    ],
+    "Robby the Reckless": [
+      "2026-12-18"
+    ],
+    "Rotworm Queen": [
+      "2026-12-03"
+    ],
+    "Rukor Zad": [
+      "2026-11-26"
+    ],
+    "Shlorg": [
+      "2026-12-12"
+    ],
+    "Sir Leopold": [
+      "2026-12-23"
+    ],
+    "Sir Valorcrest": [
+      "2026-12-25"
+    ],
+    "Teneshpar": [
+      "2026-12-07"
+    ],
+    "The Big Bad One": [
+      "2026-11-15"
+    ],
+    "The Blightfather": [
+      "2026-12-29"
+    ],
+    "The Evil Eye": [
+      "2026-12-14"
+    ],
+    "The Frog Prince": [
+      "2026-11-26"
+    ],
+    "The Imperor": [
+      "2026-11-07"
+    ],
+    "The Last Lore Keeper": [
+      "2026-12-20"
+    ],
+    "The Mutated Pumpkin": [
+      "2026-11-03"
+    ],
+    "The Old Whopper": [
+      "2026-12-19"
+    ],
+    "The Pale Count": [
+      "2026-12-28"
+    ],
+    "The Welter": [
+      "2026-12-31"
+    ],
+    "Tyrn": [
+      "2026-12-16"
+    ],
+    "Tzumrah The Dazzler": [
+      "2026-12-18"
+    ],
+    "Warlord Ruzad": [
+      "2026-12-09"
+    ],
+    "White Pale": [
+      "2026-12-10"
+    ],
+    "Willi Wasp": [
+      "2026-12-29"
+    ],
+    "World Devourer": [
+      "2026-12-31"
+    ],
+    "Xenia": [
+      "2026-12-15"
+    ],
+    "Yakchal": [
+      "2026-12-29"
+    ],
+    "Zevelon Duskbringer": [
+      "2026-12-11"
+    ],
+    "Zomba": [
+      "2026-12-25"
+    ],
+    "Zulazza the Corruptor": [
+      "2026-12-26"
+    ],
+    "Zushuka": [
+      "2026-12-30"
+    ]
+  }
 }
