@@ -7,6 +7,11 @@ const PAUSE = Number(process.env.PAUSE_MS ?? 600);
 const DEATH_BATCH = 150;            // character pages checked per run
 const MAX_GAP = 45 * 60e3;          // longer gaps are not counted as online time
 const DAY = 86400e3;
+// The workflow is cancelled at 14 minutes and a cancelled run saves nothing, so
+// character pages stop being read early. Whoever is left goes first next time.
+const MINUTE = Number(process.env.MINUTE_MS ?? 60e3);
+const startedAt = Date.now();
+const outOfTime = minutes => Date.now() - startedAt > minutes * MINUTE;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lower = s => s.toLowerCase();
@@ -166,6 +171,7 @@ const active = queue.filter(p => p.online).sort((a, b) => a.deathsChecked - b.de
 const rest = queue.filter(p => !active.includes(p)).sort((a, b) => a.deathsChecked - b.deathsChecked);
 let failed = 0;
 for (const p of [...active, ...rest].slice(0, DEATH_BATCH)) {
+  if (outOfTime(5)) break;
   try {
     const c = (await get(`character/${encodeURIComponent(p.name)}`, 2)).character;
     if (!c?.character?.name) throw new Error('No character in response');
@@ -205,6 +211,8 @@ for (const guild of config.protect) {
 }
 const due = [...guarded].sort((a, b) => (state.guarded[a[0]] ?? 0) - (state.guarded[b[0]] ?? 0)).slice(0, DEATH_BATCH);
 for (const [key, name] of due) {
+  if (outOfTime(8)) break;
+  state.guarded[key] = now;
   try {
     const c = (await get(`character/${encodeURIComponent(name)}`, 2)).character;
     if (!c?.character?.name) throw new Error('No character in response');
@@ -220,7 +228,6 @@ for (const [key, name] of due) {
         }
       }
     }
-    state.guarded[key] = now;
   } catch { /* try again next run */ }
   await sleep(PAUSE);
 }
@@ -239,6 +246,7 @@ for (const h of Object.values(state.hunted)) {
   if (!current.has(lower(h.name)) && !(now - state.outsiders[lower(h.name)]?.checked < 7 * DAY)) unknown.add(h.name);
 }
 for (const name of [...unknown].slice(0, 25)) {
+  if (outOfTime(9)) break;
   try {
     const info = (await get(`character/${encodeURIComponent(name)}`, 1)).character?.character;
     state.outsiders[lower(name)] = { name, level: info?.level || null, vocation: info?.vocation || null,
